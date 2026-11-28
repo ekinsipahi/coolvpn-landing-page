@@ -1542,7 +1542,6 @@ def stripe_success(request):
     return redirect("dashboard")
 
 
-@csrf_exempt
 def _notify_stripe_dispute(dispute):
     """Kart dispute / chargeback açıldı. Stripe hesabı ürünler arası PAYLAŞILDIĞI
     için (VPNsterr + proxysterr/ipsterr + esimsterr) her event HER endpoint'e
@@ -1589,6 +1588,8 @@ def _notify_stripe_dispute(dispute):
     )
 
 
+@csrf_exempt
+@require_POST
 def stripe_webhook(request):
     """
     POST /api/payment/stripe/webhook/

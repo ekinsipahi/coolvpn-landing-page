@@ -230,6 +230,23 @@ class WebhookTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertFalse(Subscription.objects.exists())
 
+    def test_webhook_is_csrf_exempt(self):
+        """Stripe CSRF token gönderemez. Test client CSRF'i varsayılan olarak
+        ATLAR; bu yüzden 2026-09-23'te @csrf_exempt araya giren bir yardımcı
+        fonksiyona kaydığında bütün testler yeşil kaldı ve canlıda her event
+        403 aldı. Burada kontrol bilerek açık."""
+        from django.test import Client
+        api = mock.MagicMock()
+        api.Webhook.construct_event.return_value = to_stripe({
+            "object": "event", "id": "evt_csrf", "type": "customer.subscription.deleted",
+            "data": {"object": {"object": "subscription", "id": "sub_X"}}})
+        with mock.patch("landing.views._stripe", return_value=api),              mock.patch("landing.views.stripe_enabled", return_value=True):
+            r = Client(enforce_csrf_checks=True).post(
+                "/api/payment/stripe/webhook/", data=b"{}",
+                content_type="application/json",
+                HTTP_STRIPE_SIGNATURE="t=1,v1=x")
+        self.assertEqual(r.status_code, 200)
+
 
 # Turnstile bu sınıfın konusu değil; .env'de anahtar varsa checkout'u
 # 403'lerdi ve testler geliştiricinin ortamına göre farklı sonuç verirdi.
