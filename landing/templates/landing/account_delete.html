@@ -13,6 +13,8 @@
 
 {% block title %}{% trans "Delete your account" %} — {{ site_name }}{% endblock %}
 {% block meta_description %}{% trans "How to permanently delete your VPNsterr account and every piece of data attached to it." %}{% endblock %}
+{% comment %}noindex: Play'in istediği tek şey sayfanın girişsiz AÇILMASI; Google'da listelenmesi değil. Arama sonucunda "hesabını sil" görünmesi ürünü kötü tanıtır.{% endcomment %}
+{% block meta_robots %}noindex,follow{% endblock %}
 
 {% block header %}{% include "partials/navbar.html" %}{% endblock %}
 

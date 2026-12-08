@@ -1,4 +1,6 @@
 # core/sitemaps.py
+from datetime import date
+
 from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
 
@@ -31,17 +33,58 @@ class StaticViewSitemap(Sitemap):
         ("support",               "monthly", 0.6),
         ("changelog",             "weekly",  0.5),
         ("blog:index",            "weekly",  0.5),
-        ("products:desktop",      "monthly", 0.5),
+        # products:desktop YOK: "coming soon" taslağı (stubs/simple.html,
+        # noindex). Uygulama çıkıp gerçek sayfa yazılınca geri ekle.
         ("privacy_policy",        "yearly",  0.3),
         ("terms_of_service",      "yearly",  0.3),
         ("refund_policy",         "yearly",  0.3),
         ("acceptable_use",        "yearly",  0.3),
     ]
 
+    # Sayfanın İÇERİĞİNİN son gerçekten değiştiği gün. Google changefreq ve
+    # priority'yi yok sayar ama lastmod'a bakar: değişen sayfayı yeniden
+    # taramanın tek sinyali bu. Deploy tarihi ya da dosya mtime'ı KULLANMA:
+    # her deploy'da hepsi "bugün" olur, Google da lastmod'u bu site için
+    # tamamen görmezden gelmeyi öğrenir. Sayfayı değiştirdiğinde tarihi
+    # ilerlet; core/tests_sitemap.py git geçmişiyle karşılaştırıp unutursan
+    # kırmızı yanar.
+    LASTMOD = {
+        "home": date(2026, 9, 26),
+        "pricing": date(2026, 9, 26),
+        "vpn_extension": date(2026, 12, 9),
+        "free_vpn": date(2026, 12, 9),
+        "free_vpn_android": date(2026, 10, 7),
+        "free_vpn_iphone": date(2026, 10, 7),
+        "best_vpn": date(2026, 9, 6),
+        "best_free_vpn_extension": date(2026, 12, 9),
+        "faq": date(2026, 12, 9),
+        "support": date(2026, 9, 17),
+        "changelog": date(2026, 9, 12),
+        "privacy_policy": date(2026, 9, 17),
+        "terms_of_service": date(2026, 9, 17),
+        "refund_policy": date(2026, 9, 17),
+        "acceptable_use": date(2026, 9, 17),
+        "feature": date(2026, 9, 6),  # /features/<slug>/ hepsi tek şablon + içerik dosyası
+    }
+
     def items(self):
         names = [name for name, _, _ in self.PAGES]
         names += [f"feature:{slug}" for slug in self.FEATURE_SLUGS]
         return names
+
+    def lastmod(self, item):
+        if item == "blog:index":
+            # Blog listesi yeni yazı yayınlandığında değişir.
+            from django.utils import timezone
+
+            from blog.models import BlogPost
+            latest = (BlogPost.objects
+                      .filter(status=BlogPost.STATUS_PUBLISHED,
+                              published_at__lte=timezone.now())
+                      .order_by("-updated_at").values_list("updated_at", flat=True).first())
+            return latest
+        key = "feature" if item.startswith("feature:") else item
+        return self.LASTMOD.get(key)
 
     def location(self, item):
         if item.startswith("feature:"):
