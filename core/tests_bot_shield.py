@@ -138,6 +138,31 @@ class CheckoutShieldTests(TestCase):
         api.checkout.Session.create.assert_called_once()
 
 
+    @WITH_KEYS
+    def test_captcha_rejects_do_not_use_up_the_hourly_limit(self):
+        """Boş jetonla gelen gerçek müşteri saatlik hakkını yakmamalı.
+
+        Önceden sınır captcha'dan ÖNCE sayılıyordu: widget'ı olmayan dashboard
+        butonu 6 kez captcha_failed alınca kullanıcı bir saat 429 görüyordu
+        ve doğru jetonla bile ödeme yapamıyordu."""
+        from django.core.cache import cache
+        cache.clear()
+        api = mock.MagicMock()
+        api.Subscription.list.return_value = mock.MagicMock(data=[])
+        api.checkout.Session.create.return_value = mock.MagicMock(url="https://x.test/s")
+        with mock.patch("landing.views._stripe", return_value=api),              mock.patch("landing.views.stripe_enabled", return_value=True),              mock.patch("landing.views.ensure_price", return_value="price_1"),              mock.patch("landing.views.get_or_create_customer", return_value="cus_1"):
+            with mock.patch.object(turnstile, "verify", return_value=False):
+                for _ in range(10):
+                    r = self.client.post("/api/checkout/stripe/", data='{"plan":"monthly"}',
+                                         content_type="application/json")
+                    self.assertEqual(r.json()["error"], "captcha_failed")
+            with mock.patch.object(turnstile, "verify", return_value=True):
+                r = self.client.post("/api/checkout/stripe/",
+                                     data='{"plan":"monthly","captcha":"tok"}',
+                                     content_type="application/json")
+        self.assertEqual(r.status_code, 200, r.content)
+
+
 class WidgetRenderingTests(TestCase):
     @WITH_KEYS
     def test_pages_render_the_widget_when_configured(self):
@@ -157,6 +182,24 @@ class WidgetRenderingTests(TestCase):
                 # ("cf-turnstile-response") kalabilir: widget yokken boş döner.
                 self.assertNotIn('class="cf-turnstile', body)
                 self.assertNotIn("challenges.cloudflare.com", body)
+
+
+    @WITH_KEYS
+    def test_dashboard_switch_to_card_has_a_widget(self):
+        """"Switch to card" aynı captcha'lı uca gidiyor; widget yoksa jeton hep
+        boş gider ve buton hiçbir zaman çalışmaz."""
+        from datetime import timedelta
+        from django.utils import timezone
+        from landing.models import Subscription
+        user = User.objects.create_user(username="kripto", email="c@t.test", password="x")
+        Subscription.objects.create(user=user, plan_key="monthly", source="crypto",
+                                    starts_at=timezone.now(),
+                                    ends_at=timezone.now() + timedelta(days=20))
+        self.client.force_login(user)
+        body = self.client.get("/dashboard/").content.decode()
+        self.assertIn('id="btn-switch-card"', body)
+        self.assertIn('class="cf-turnstile', body)
+        self.assertIn("challenges.cloudflare.com/turnstile", body)
 
 
 class AllauthSignupClosedTests(TestCase):

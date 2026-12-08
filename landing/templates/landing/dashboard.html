@@ -160,6 +160,21 @@
           <p class="mt-1.5 text-center text-[11px]" style="color:var(--vs-text-2)">
             {% trans "Extending stacks on top of your current end date. Card billing starts only after your paid time runs out." %}
           </p>
+          {% if turnstile_site_key %}
+          {% comment %}
+            /api/checkout/stripe/ captcha istiyor. Bu widget yokken jeton hep
+            boş gidiyordu: "Switch to card" her tıklamada captcha_failed alıyor,
+            6 denemede kullanıcı bir saatliğine kilitleniyordu.
+          {% endcomment %}
+          <div class="cf-turnstile mt-3 flex justify-center"
+               data-sitekey="{{ turnstile_site_key }}" data-theme="auto"
+               data-appearance="interaction-only" data-size="flexible"
+               data-error-callback="vsTurnstileError"></div>
+          <p id="captcha-error" class="mt-2 hidden text-center text-[11px]" style="color:#f87171">
+            {% trans "Verification couldn't load. Disable ad blockers for this page, or write to" %}
+            <a href="mailto:support@vpnsterr.com" class="underline">support@vpnsterr.com</a>.
+          </p>
+          {% endif %}
         {% endif %}
         {% else %}
         <div class="mt-5 rounded-xl p-5 text-center"
@@ -439,6 +454,7 @@
 {% endblock %}
 
 {% block scripts %}
+{% if turnstile_site_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
 {{ block.super }}
 
 {% comment %}
@@ -520,19 +536,32 @@
   (function(){
     const btn = document.getElementById('btn-switch-card');
     if(!btn) return;
+    window.vsTurnstileError = function(){
+      const el = document.getElementById('captcha-error');
+      if (el) el.classList.remove('hidden');
+      return true;
+    };
     btn.addEventListener('click', () => {
+      // Widget varsa ama jeton henüz yoksa sunucuya gitme: boş jeton kesin
+      // reddedilir ve saatlik deneme hakkından yer.
+      const widget = document.querySelector('.cf-turnstile');
+      const token = (document.querySelector('[name="cf-turnstile-response"]')||{}).value || '';
+      if (widget && !token) {
+        alert('{% trans "Please wait for the verification to finish, then try again." %}');
+        return;
+      }
       btn.disabled = true;
       fetch('/api/checkout/stripe/', {
         method: 'POST',
         headers: {'Content-Type': 'application/json',
                   'X-CSRFToken': (document.cookie.match(/csrftoken=([^;]+)/)||[])[1]||''},
-        // Aynı checkout ucu; captcha jetonu burada da gerekiyor.
-        body: JSON.stringify({ plan: btn.dataset.plan || 'annual',
-                               captcha: (document.querySelector('[name="cf-turnstile-response"]')||{}).value || '' }),
+        body: JSON.stringify({ plan: btn.dataset.plan || 'annual', captcha: token }),
         credentials: 'same-origin'
       }).then(r=>r.json()).then(d=>{
         if (d?.redirect_url) { location.href = d.redirect_url; return; }
         btn.disabled = false;
+        // Jeton tek kullanımlık: başarısız denemeden sonra yenisini al.
+        try { window.turnstile && turnstile.reset(); } catch(_){}
         alert(d?.detail || d?.error || 'Could not start card checkout.');
       }).catch(()=>{ btn.disabled = false; alert('Network error.'); });
     });

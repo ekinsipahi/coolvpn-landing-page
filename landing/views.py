@@ -1426,12 +1426,6 @@ def stripe_checkout_create(request):
         return JsonResponse({"ok": False, "error": "stripe_disabled"}, status=503)
     if not request.user.is_authenticated:
         return JsonResponse({"ok": False, "error": "login_required"}, status=401)
-    if _checkout_throttled(request):
-        logger.warning("checkout throttled: user=%s ip=%s", request.user.id, _client_ip(request))
-        return JsonResponse({"ok": False, "error": "rate_limited",
-                             "detail": "Too many payment attempts. Please wait a few minutes "
-                                       "or contact support@vpnsterr.com."}, status=429)
-
     try:
         data = json.loads(request.body.decode("utf-8") or "{}")
     except Exception:
@@ -1451,6 +1445,16 @@ def stripe_checkout_create(request):
         return JsonResponse({"ok": False, "error": "captcha_failed",
                              "detail": "Please complete the verification and try again."},
                             status=403)
+
+    # Saatlik tavan captcha'dan SONRA sayılır. Önceden her captcha reddi de
+    # bir hak yiyordu: jetonu boş giden (widget'ı olmayan dashboard butonu,
+    # henüz bitmemiş doğrulama) gerçek müşteri 6 tıklamada bir saat kilitli
+    # kalıyordu. Bot zaten captcha'yı geçemediği için sınır yine onu tutar.
+    if _checkout_throttled(request):
+        logger.warning("checkout throttled: user=%s ip=%s", request.user.id, _client_ip(request))
+        return JsonResponse({"ok": False, "error": "rate_limited",
+                             "detail": "Too many payment attempts. Please wait a few minutes "
+                                       "or contact support@vpnsterr.com."}, status=429)
 
     # ---- ÇİFT TAHSİLAT FRENİ ----------------------------------------------
     # 2026-09-16: bir müşteri iki kez ödedi. Webhook çöktüğü için yerel kayıt

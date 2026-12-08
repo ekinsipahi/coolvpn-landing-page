@@ -492,6 +492,22 @@
     }
   }
 
+  /* ---------- Turnstile ---------- */
+  // Sayfa yüklenirken tanımlı olmalı: widget hata callback'ini ilk tıklamadan
+  // ÇOK önce çağırır. startPayment içinde tanımlıyken reklam engelleyici
+  // widget'ı düşürdüğünde uyarı hiç görünmüyordu.
+  window.vsTurnstileError = function(){
+    const el = document.getElementById('captcha-error');
+    if (el) el.classList.remove('hidden');
+    return true;
+  };
+  // Turnstile jetonu; widget basılmamışsa boş döner (sunucu da kapalı).
+  function vsCaptchaToken(){
+    const el = document.querySelector('[name="cf-turnstile-response"]');
+    return el ? (el.value || '') : '';
+  }
+  let stripeInFlight = false;
+
   /* ---------- Pay ---------- */
   async function startPayment(p){
     if(!selectedGW){
@@ -519,20 +535,18 @@
       }
     }
 
-    window.vsTurnstileError = function(){
-      const el = document.getElementById('captcha-error');
-      if (el) el.classList.remove('hidden');
-      return true;
-    };
-
-    // Turnstile jetonu; widget basılmamışsa boş döner (sunucu da kapalı).
-    function vsCaptchaToken(){
-      const el = document.querySelector('[name="cf-turnstile-response"]');
-      return el ? (el.value || '') : '';
-    }
-
     // Stripe seçiliyse: Checkout oturumu aç ve yönlendir
     if (selectedGW === 'stripe') {
+      // Çift tıklama aynı tek kullanımlık jetonu iki kez gönderiyordu; ikinci
+      // istek captcha_failed alıp widget'ı sıfırlıyordu.
+      if (stripeInFlight) return;
+      // Widget var ama jeton yoksa (doğrulama sürüyor ya da engellendi)
+      // sunucuya gitme: boş jeton kesin reddedilir.
+      if (document.querySelector('.cf-turnstile') && !vsCaptchaToken()) {
+        showBanner(MSG.captcha_wait || 'Please wait for the verification above to finish, then press Pay again.');
+        return;
+      }
+      stripeInFlight = true;
       fetch('/api/checkout/stripe/', {
         method: 'POST',
         headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')||''},
@@ -541,6 +555,7 @@
         credentials: 'same-origin'
       }).then(r=>r.json()).then(d=>{
         if (d?.redirect_url) { location.href = d.redirect_url; return; }
+        stripeInFlight = false;
         if (d?.error === 'captcha_failed') {
           try { window.turnstile && turnstile.reset(); } catch(_){}   // jeton tek kullanımlık
           showBanner(d.detail || 'Verification failed. Please try again.');
@@ -553,7 +568,8 @@
         // detail insan okunur mesaj; error makine kodu ('already_subscribed'
         // gibi). Kullaniciya kodu gostermek destek talebi uretir.
         showBanner(d?.detail || d?.error || (MSG.pay_fail || 'Unable to start the payment. Try again.'));
-      }).catch(()=> showBanner(MSG.generic_err || 'Something went wrong. Please try again.'));
+      }).catch(()=> { stripeInFlight = false;
+                      showBanner(MSG.generic_err || 'Something went wrong. Please try again.'); });
       return;
     }
 
