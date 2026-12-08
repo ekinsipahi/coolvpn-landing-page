@@ -11,7 +11,7 @@ from django.utils import timezone
 
 log = logging.getLogger(__name__)
 
-from landing.helpers.subscription import grant_subscription
+from landing.helpers.nowpay import apply_np_status
 from landing.models import ExtensionLink, Order, Subscription
 
 
@@ -74,20 +74,20 @@ def run_reconcile(np_limit: int = 25, stripe_limit: int = 50) -> dict:
                 out["errors"].append(f"np:{order.order_id}:{e}")
                 continue
 
-            status = (jr.get("payment_status") or jr.get("status") or "").lower()
-            order.np_raw = jr
-            if status in {"finished", "confirmed"}:
-                order.status = "paid"
-                order.paid_at = timezone.now()
-                order.save(update_fields=["status", "paid_at", "np_raw"])
-                grant_subscription(order.user, order.plan_key, order=order)
+            # Hata yanıtında "status" bir bool (false) olabilir: str değilse yok say.
+            status = jr.get("payment_status") or jr.get("status") or ""
+            try:
+                # Tek sipariş düşerse tüm tur düşmesin; geri alınır, sonraki
+                # turda (hâlâ "pending" olduğu için) yeniden denenir.
+                outcome = apply_np_status(order.pk, status if isinstance(status, str) else "", jr)
+            except Exception as e:  # noqa: BLE001
+                log.exception("reconcile: sipariş uygulanamadı %s", order.order_id)
+                out["errors"].append(f"np:{order.order_id}:apply:{e}")
+                continue
+            if outcome == "paid":
                 out["np_paid"] += 1
-            elif status in {"failed", "expired", "refunded"}:
-                order.status = "failed" if status == "failed" else status
-                order.save(update_fields=["status", "np_raw"])
+            elif outcome == "failed":
                 out["np_failed"] += 1
-            else:
-                order.save(update_fields=["np_raw"])
 
     # ---- Stripe: dönem sonu senkronu ----
     from landing.helpers.stripe_gw import (stripe_enabled, sfield,

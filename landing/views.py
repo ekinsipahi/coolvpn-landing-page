@@ -677,18 +677,13 @@ def checkout_create(request):
 @csrf_exempt
 @require_POST
 def nowpayments_ipn(request):
-    raw = request.body
-    sig = request.META.get("HTTP_X_NOWPAYMENTS_SIG", "")
-    secret = getattr(settings, "NOWPAYMENTS_IPN_SECRET", "")
-    if not secret:
-        return JsonResponse({"error": "ipn_not_configured"}, status=500)
+    from landing.helpers.nowpay import apply_np_status, verify_ipn_signature
 
-    # HMAC doğrulama
-    try:
-        calc = hmac.new(secret.encode("utf-8"), raw, hashlib.sha512).hexdigest()
-    except Exception:
-        return JsonResponse({"error": "hmac_fail"}, status=400)
-    if not sig or calc != sig:
+    raw = request.body
+    if not (getattr(settings, "NOWPAYMENTS_IPN_SECRET", "") or "").strip():
+        return JsonResponse({"error": "ipn_not_configured"}, status=500)
+    if not verify_ipn_signature(raw, request.META.get("HTTP_X_NOWPAYMENTS_SIG", "")):
+        logger.warning("nowpayments ipn: imza tutmadı (len=%s)", len(raw))
         return JsonResponse({"error": "bad_signature"}, status=400)
 
     try:
@@ -696,50 +691,16 @@ def nowpayments_ipn(request):
     except Exception:
         return JsonResponse({"error": "bad_json"}, status=400)
 
-    # Önemli alanlar
-    status = (data.get("payment_status") or "").lower()
-    order_id = (data.get("order_id") or "").strip()
-    invoice_id = str(data.get("invoice_id") or data.get("id") or "")
-
-    # Order’ı bul
-    try:
-        order = Order.objects.select_related("user").get(order_id=order_id)
-    except Order.DoesNotExist:
+    order_id = str(data.get("order_id") or "").strip()
+    order = Order.objects.filter(order_id=order_id).only("pk").first()
+    if not order:
         return JsonResponse({"error": "order_not_found"}, status=404)
 
-    # idempotency: zaten 'paid' ise tekrar premium vermeyelim
-    success_status = {"finished", "confirmed"}
-    fail_status = {"failed", "expired", "refunded"}
-
-    # Bazı doğrulamalar (opsiyonel ama faydalı):
-    # - data["price_amount"] == order.price_amount vb. (Decimal karşılaştırma dikkat)
-
-    # Kaydı güncelle (ham payload ve invoice_id)
-    update_fields = ["np_raw"]
-    order.np_raw = data
-    if invoice_id and not order.np_invoice_id:
-        order.np_invoice_id = invoice_id
-        update_fields.append("np_invoice_id")
-
-    if status in success_status:
-        if order.status != "paid":
-            order.status = "paid"
-            order.paid_at = timezone.now()
-            update_fields += ["status", "paid_at"]
-            order.save(update_fields=update_fields)
-            # premium ver (idempotent)
-            grant_subscription(order.user, order.plan_key, order=order)
-        else:
-            order.save(update_fields=update_fields)  # sadece np_raw güncellendi
-    elif status in fail_status:
-        if order.status != "paid":  # zaten paid ise düşürme
-            order.status = "failed" if status == "failed" else status
-            update_fields.append("status")
-        order.save(update_fields=update_fields)
-    else:
-        # pending/partially_paid gibi ara durumlar
-        order.save(update_fields=update_fields)
-
+    # Hata yutulmaz: düşerse transaction geri alınır, 500 döner, NOWPayments
+    # IPN'i tekrar yollar (bkz. apply_np_status).
+    apply_np_status(order.pk, data.get("payment_status"), data,
+                    invoice_id=str(data.get("invoice_id") or ""),
+                    payment_id=str(data.get("payment_id") or ""))
     return HttpResponse("OK", content_type="text/plain")
 
 
@@ -805,26 +766,11 @@ def nowpay_reconcile(request):
         return JsonResponse({"ok": False, "error": f"fetch_error:{e}"}, status=502)
 
     # NOWPayments dönen objede "payment_status" benzeri alanlar bulunur.
-    status = (jr.get("payment_status") or jr.get("status") or "").lower()
-    update_fields = ["np_raw"]
-    order.np_raw = jr
-
-    success_status = {"finished", "confirmed"}
-    fail_status = {"failed", "expired", "refunded"}
-
-    if status in success_status and order.status != "paid":
-        order.status = "paid"
-        order.paid_at = timezone.now()
-        update_fields += ["status", "paid_at"]
-        order.save(update_fields=update_fields)
-        grant_subscription(order.user, order.plan_key, order=order)
-    elif status in fail_status:
-        if order.status != "paid":  # paid’i düşürme
-            order.status = "failed" if status == "failed" else status
-            update_fields.append("status")
-        order.save(update_fields=update_fields)
-    else:
-        order.save(update_fields=update_fields)
+    # Hata yanıtında "status" bir bool (false) olabilir: str değilse yok say.
+    status = jr.get("payment_status") or jr.get("status") or ""
+    from landing.helpers.nowpay import apply_np_status
+    apply_np_status(order.pk, status if isinstance(status, str) else "", jr)
+    order.refresh_from_db(fields=["status"])
 
     return JsonResponse(
         {"ok": True, "status": order.status, "paid": order.status == "paid"}
@@ -1529,6 +1475,16 @@ def stripe_success(request):
         return redirect("dashboard")
     try:
         sess = _stripe().checkout.Session.retrieve(session_id, expand=["subscription"])
+        # Oturum bu hesabın mı? Değilse dokunma: abonelik bu hesaba yazılırsa
+        # webhook sonra kaydı bulup yalnız süreyi uzatıyor, parayı ödeyen hesap
+        # hiç premium olmuyordu. Ödeyen hesaba webhook zaten veriyor.
+        owner = str(_sf(sess, "metadata", "user_id", default="") or "")
+        if owner != str(request.user.id):
+            logger.warning("stripe success: oturum başka hesabın user=%s owner=%s",
+                           request.user.id, owner or "-")
+            messages.info(request, "This payment was made from a different account. "
+                                   "Sign in with that account to see your Premium.")
+            return redirect("dashboard")
         if (_sf(sess, "payment_status") in ("paid", "no_payment_required")
                 and _sf(sess, "subscription")):
             plan_key = _sf(sess, "metadata", "plan_key", default="monthly")
