@@ -114,8 +114,9 @@ FAQ_GROUPS = [
          "Yes. Dashboard → Your devices → Revoke. That device drops to the free tier "
          "immediately."),
         ("Is there a desktop or mobile app?",
-         "Not yet — the browser extension is what's shipping today. Desktop and mobile "
-         "clients are on the roadmap."),
+         "Yes for Android: VPNsterr — Fast Secure VPN is live on Google Play, free with "
+         "no sign-up, just like the extension. An iPhone app and a desktop client are on "
+         "the roadmap."),
         ("Does the extension protect my whole computer?",
          "No, and no honest browser extension does. It secures your browser's traffic. "
          "Apps outside the browser keep using your normal connection until our desktop "

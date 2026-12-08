@@ -7,7 +7,7 @@ import random
 import secrets
 import time
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
 # third-party
@@ -253,6 +253,38 @@ def best_free_vpn_extension(request):
             "We ranked the top 10 free VPN Chrome extensions for speed and privacy. Only VPNsterr "
             "stays truly unlimited — zero logs, no sign-up needed. See why it wins."
         ),
+        # Sayfada "Updated ..." olarak görünür. İçerik gerçekten değiştiğinde
+        # elle güncelle; her deploy'da otomatik ilerleyen tarih yalan olur.
+        "updated": date(2026, 12, 9),
+        # Sorular Search Console'da bu sayfaya gelen gerçek sorgulardan
+        # (no sign up / without registration, safe, hide ip, edge/brave).
+        "faq": [
+            (_("What is the best free VPN extension for Chrome?"),
+             _("For most people: one that is unlimited, needs no account and publishes a "
+               "specific no-logs policy. That combination is why VPNsterr is #1 here. If you "
+               "don't mind signing up and slower free speeds, Proton VPN (#2) is the most "
+               "established name; Windscribe (#3) is fair until its 10GB monthly cap.")),
+            (_("Is there a free VPN extension with no sign-up?"),
+             _("Yes. VPNsterr and Browsec both connect without an account. VPNsterr also has "
+               "no data cap, so there is nothing to register and nothing running out.")),
+            (_("Are free VPN extensions safe to use?"),
+             _("The good ones are. Check who runs it, how the free tier is paid for, what the "
+               "logging policy says in specifics, and whether it blocks WebRTC leaks. Be wary "
+               "of any free VPN that has no ads, no paid plan and no clear owner.")),
+            (_("Does a VPN extension hide my IP address?"),
+             _("From the websites you open in that browser, yes — they see the VPN server's "
+               "address instead of yours. Apps outside the browser still use your real IP. "
+               "VPNsterr also blocks WebRTC leaks, the most common way a page can still learn "
+               "your real address.")),
+            (_("Do VPN extensions work in Edge and Brave?"),
+             _("Extensions from the Chrome Web Store run in most Chromium-based browsers. "
+               "VPNsterr works in Chrome, Microsoft Edge, Brave, Opera and Vivaldi.")),
+            (_("Is VPNsterr really free?"),
+             _("Yes. The extension is free with unlimited data and no sign-up; the free tier "
+               "is ad-supported at standard speed. Premium ($4.99/month, $24.99 for six "
+               "months or $39.99 a year) adds maximum speed and premium servers and removes "
+               "the ads.")),
+        ],
         **ctx_ui,
     }
     return render(request, "landing/best_free_vpn_extension.html", ctx)

@@ -42,6 +42,10 @@
       <p class="vs-sub">
         {% trans "\"Free\" usually hides a catch: a data cap, a sign-up wall, throttled speed — or worse, your browsing data being sold. We compared 10 free VPN extensions on the three questions that matter: Is it really unlimited? Does it need an account? Does it keep logs?" %}
       </p>
+      <p class="mt-4 text-xs leading-5" style="color:var(--vs-text-2)">
+        <time datetime="{{ updated|date:'Y-m-d' }}">{% trans "Updated" %} {{ updated|date:"F j, Y" }}</time>
+        · {% trans "We make VPNsterr, so weigh our #1 pick accordingly. Every claim on this page can be checked against each provider's own website." %}
+      </p>
     </div>
 
     <!-- HIZLI TABLO -->
@@ -167,6 +171,129 @@
         <div><h2 class="font-bold tracking-tight" style="color:var(--vs-text)">1ClickVPN</h2>
         <p class="mt-1.5 text-sm leading-6" style="color:var(--vs-text-2)">{% trans "Lives up to the name — one click, no settings. Fine for a quick location switch; limited transparency about who runs the servers." %}</p></div>
       </div></div>
+    </div>
+
+    <!-- REHBER: GSC'de sayfaya gelen sorgular (no sign up, unlimited, safe, edge/brave) -->
+    <div class="mt-16 max-w-3xl space-y-14">
+
+      <section id="how-we-picked">
+        <h2 class="text-2xl md:text-3xl font-bold tracking-tight" style="color:var(--vs-text)">{% trans "How we picked" %}</h2>
+        <p class="mt-3 text-[15px] leading-7" style="color:var(--vs-text-2)">
+          {% trans "Every extension on this list was judged on the same six questions — the ones that decide whether a free VPN is actually usable, or just a trial in disguise." %}
+        </p>
+        <ol class="mt-5 space-y-3 list-decimal pl-5 text-[15px] leading-7" style="color:var(--vs-text-2)">
+          <li><strong style="color:var(--vs-text)">{% trans "Data cap." %}</strong> {% trans "Is there a monthly limit, and what happens when you hit it?" %}</li>
+          <li><strong style="color:var(--vs-text)">{% trans "Account." %}</strong> {% trans "Can you connect without handing over an email address?" %}</li>
+          <li><strong style="color:var(--vs-text)">{% trans "Logging." %}</strong> {% trans "Does the privacy policy say, in specifics, what is stored and for how long?" %}</li>
+          <li><strong style="color:var(--vs-text)">{% trans "Free-tier speed." %}</strong> {% trans "Is free usable for everyday browsing, or throttled until you upgrade?" %}</li>
+          <li><strong style="color:var(--vs-text)">{% trans "Business model." %}</strong> {% trans "Servers cost money. Is the free tier paid for by ads, by paid upgrades — or by your data?" %}</li>
+          <li><strong style="color:var(--vs-text)">{% trans "Browser support." %}</strong> {% trans "Chrome only, or Edge, Brave and Opera too?" %}</li>
+        </ol>
+      </section>
+
+      <section id="no-sign-up">
+        <h2 class="text-2xl md:text-3xl font-bold tracking-tight" style="color:var(--vs-text)">{% trans "Free VPN extensions with no sign-up" %}</h2>
+        <p class="mt-3 text-[15px] leading-7" style="color:var(--vs-text-2)">
+          {% trans "An account is one more piece of data held about you: an email address that can be tied to when you connect. Of the extensions above, VPNsterr and Browsec let you connect without registering. Proton VPN and Windscribe ask you to sign up first — reasonable for their models, but worth knowing before you install." %}
+        </p>
+        <p class="mt-3 text-[15px] leading-7" style="color:var(--vs-text-2)">
+          {% trans "With VPNsterr there is no registration step at all: install it, click Connect, and you are browsing through the VPN. No email, no password, no trial clock counting down. You only create an account if you later choose Premium." %}
+        </p>
+      </section>
+
+      <section id="unlimited">
+        <h2 class="text-2xl md:text-3xl font-bold tracking-tight" style="color:var(--vs-text)">{% trans "What \"unlimited\" really means in a free VPN" %}</h2>
+        <p class="mt-3 text-[15px] leading-7" style="color:var(--vs-text-2)">
+          {% trans "Three very different deals get sold under the word \"free\":" %}
+        </p>
+        <ul class="mt-4 space-y-3">
+          <li class="vs-card !p-5">
+            <strong style="color:var(--vs-text)">{% trans "Data-capped" %}</strong>
+            <p class="mt-1 text-sm leading-6" style="color:var(--vs-text-2)">{% trans "Full speed until a monthly limit — Windscribe's is 10GB — then nothing until next month. Fine for light use; frustrating when the cap lands mid-month." %}</p>
+          </li>
+          <li class="vs-card !p-5">
+            <strong style="color:var(--vs-text)">{% trans "Speed- or location-limited" %}</strong>
+            <p class="mt-1 text-sm leading-6" style="color:var(--vs-text-2)">{% trans "No data cap, but free users get slower servers or only a handful of locations. This is how Proton VPN's free tier works." %}</p>
+          </li>
+          <li class="vs-card !p-5">
+            <strong style="color:var(--vs-text)">{% trans "Ad-supported" %}</strong>
+            <p class="mt-1 text-sm leading-6" style="color:var(--vs-text-2)">{% trans "Unlimited data at standard speed, paid for by ads instead of a cap. This is VPNsterr's model. Premium removes the ads and unlocks maximum speed and premium servers." %}</p>
+          </li>
+        </ul>
+        <p class="mt-4 text-[15px] leading-7" style="color:var(--vs-text-2)">
+          {% trans "If a free extension has no cap, no ads and no paid upgrade, ask how its servers are paid for. Too often the answer is your browsing data." %}
+          <a class="underline font-medium" style="color:var(--vs-600)" href="/blog/comparisons/free-vpn-extensions-how-they-make-money-and-which-trade-offs-are-acceptable/">{% trans "How free VPN extensions make money" %}</a>
+        </p>
+      </section>
+
+      <section id="are-they-safe">
+        <h2 class="text-2xl md:text-3xl font-bold tracking-tight" style="color:var(--vs-text)">{% trans "Are free VPN extensions safe?" %}</h2>
+        <p class="mt-3 text-[15px] leading-7" style="color:var(--vs-text-2)">
+          {% trans "Some are and some aren't — and a Chrome Web Store listing won't tell you which. Four checks take about five minutes:" %}
+        </p>
+        <ol class="mt-5 space-y-3 list-decimal pl-5 text-[15px] leading-7" style="color:var(--vs-text-2)">
+          <li><strong style="color:var(--vs-text)">{% trans "Who runs it." %}</strong> {% trans "Look for a named company and a real support channel. An extension with no identifiable owner is asking for a lot of trust: it can see every site you open." %}</li>
+          <li><strong style="color:var(--vs-text)">{% trans "How it makes money." %}</strong> {% trans "Ads, a paid upgrade, or both are honest answers. \"Free forever, no ads, no upgrade\" is not." %}</li>
+          <li>
+            <strong style="color:var(--vs-text)">{% trans "What the logging policy actually says." %}</strong>
+            {% trans "\"No logs\" should come with specifics: which data is never stored, and what little is kept and for how long." %}
+            <a class="underline" style="color:var(--vs-600)" href="/blog/privacy-guides/what-no-logs-actually-means-and-how-to-check-a-vpn-isnt-lying/">{% trans "How to check a no-logs claim" %}</a>
+          </li>
+          <li>
+            <strong style="color:var(--vs-text)">{% trans "Whether it stops WebRTC leaks." %}</strong>
+            {% trans "A browser VPN can hide your IP from websites while WebRTC still reveals your real address to any page that asks." %}
+            <a class="underline" style="color:var(--vs-600)" href="{% url 'feature_detail' 'webrtc' %}">{% trans "How WebRTC leaks work" %}</a>
+          </li>
+        </ol>
+      </section>
+
+      <section id="extension-vs-app">
+        <h2 class="text-2xl md:text-3xl font-bold tracking-tight" style="color:var(--vs-text)">{% trans "VPN extension vs. a full VPN app" %}</h2>
+        <p class="mt-3 text-[15px] leading-7" style="color:var(--vs-text-2)">
+          {% trans "A browser extension secures your browser's traffic — the websites you open in Chrome. Apps outside the browser, like a desktop email client or a game, keep using your normal connection. No honest extension claims otherwise." %}
+        </p>
+        <p class="mt-3 text-[15px] leading-7" style="color:var(--vs-text-2)">
+          {% trans "That limit is also its advantage: an extension can route per tab. One tab can exit in Germany while another stays on your local network — something a system-wide VPN structurally can't do." %}
+          <a class="underline" style="color:var(--vs-600)" href="{% url 'feature_detail' 'per-tab-routing' %}">{% trans "See per-tab routing" %}</a>
+        </p>
+        <p class="mt-3 text-[15px] leading-7" style="color:var(--vs-text-2)">
+          {% trans "On your phone you need an app rather than an extension. VPNsterr for Android is free on Google Play, with the same no-sign-up, zero-logs approach." %}
+          <a class="underline" style="color:var(--vs-600)" href="{% url 'free_vpn_android' %}">{% trans "Free VPN for Android" %}</a>
+        </p>
+      </section>
+
+      <section id="browsers">
+        <h2 class="text-2xl md:text-3xl font-bold tracking-tight" style="color:var(--vs-text)">{% trans "Does it work in Edge, Brave and Opera?" %}</h2>
+        <p class="mt-3 text-[15px] leading-7" style="color:var(--vs-text-2)">
+          {% trans "Yes. VPNsterr installs from the Chrome Web Store, so it runs in Chrome and in Chromium-based browsers — Microsoft Edge, Brave, Opera and Vivaldi included. Firefox and Safari support is on the roadmap." %}
+        </p>
+        <h3 class="mt-6 text-lg font-bold tracking-tight" style="color:var(--vs-text)">{% trans "How to add a VPN extension to Chrome" %}</h3>
+        <ol class="mt-3 space-y-2 list-decimal pl-5 text-[15px] leading-7" style="color:var(--vs-text-2)">
+          <li>
+            {% if chrome_store_url %}<a class="underline" style="color:var(--vs-600)" href="{{ chrome_store_url }}" target="_blank" rel="noopener">{% trans "Open VPNsterr on the Chrome Web Store" %}</a>{% else %}<a class="underline" style="color:var(--vs-600)" href="{% url 'vpn_extension' %}">{% trans "Open VPNsterr on the Chrome Web Store" %}</a>{% endif %}
+            {% trans "and click Add to Chrome." %}
+          </li>
+          <li>{% trans "Click the puzzle-piece icon in the toolbar and pin VPNsterr so it is always one click away." %}</li>
+          <li>{% trans "Click the VPNsterr icon and press Connect. There is no sign-up step." %}</li>
+        </ol>
+      </section>
+
+      <section id="faq">
+        <h2 class="text-2xl md:text-3xl font-bold tracking-tight" style="color:var(--vs-text)">{% trans "Frequently asked questions" %}</h2>
+        <div class="mt-6 space-y-3">
+          {% for q, a in faq %}
+          <details class="vs-card vs-reveal !p-0 group" {% if forloop.first %}open{% endif %}>
+            <summary class="cursor-pointer list-none px-6 py-5 flex items-start justify-between gap-4">
+              <h3 class="font-semibold text-[15px] tracking-tight" style="color:var(--vs-text)">{{ q }}</h3>
+              <svg class="h-5 w-5 shrink-0 mt-0.5 transition-transform duration-200 group-open:rotate-45"
+                   style="color:var(--vs-text-2)" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            </summary>
+            <p class="px-6 pb-5 -mt-1 text-sm leading-6" style="color:var(--vs-text-2)">{{ a }}</p>
+          </details>
+          {% endfor %}
+        </div>
+      </section>
     </div>
 
     <!-- CTA -->
