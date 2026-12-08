@@ -110,6 +110,35 @@
       </div>
     </div>
 
+    <div id="by-device" class="mt-16 scroll-mt-28">
+      <h2 class="text-2xl md:text-3xl font-bold tracking-tight" style="color:var(--vs-text)">{% trans "Get the free VPN on your device" %}</h2>
+      <p class="mt-3 max-w-3xl text-[15px] leading-7" style="color:var(--vs-text-2)">
+        {% trans "The same free tier everywhere it runs: unlimited, no sign-up, zero activity logs. Pick where you want it." %}
+      </p>
+      <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <a href="{% url 'vpn_extension' %}" class="vs-card vs-reveal block">
+          <h3 class="font-bold tracking-tight" style="color:var(--vs-text)">{% trans "Browser extension" %}</h3>
+          <p class="mt-2 text-sm leading-6" style="color:var(--vs-text-2)">{% trans "Chrome, Edge, Brave, Opera and Vivaldi. Per-tab routing, WebRTC leak protection." %}</p>
+          <span class="mt-3 inline-block text-sm font-semibold" style="color:var(--vs-600)">{% trans "Free VPN extension →" %}</span>
+        </a>
+        <a href="{% url 'free_vpn_android' %}" class="vs-card vs-reveal block" style="transition-delay:.05s">
+          <h3 class="font-bold tracking-tight" style="color:var(--vs-text)">{% trans "Android" %}</h3>
+          <p class="mt-2 text-sm leading-6" style="color:var(--vs-text-2)">{% trans "Live on Google Play. Covers every app on the phone, no registration needed." %}</p>
+          <span class="mt-3 inline-block text-sm font-semibold" style="color:var(--vs-600)">{% trans "Free VPN for Android →" %}</span>
+        </a>
+        <a href="{% url 'free_vpn_chromebook' %}" class="vs-card vs-reveal block" style="transition-delay:.1s">
+          <h3 class="font-bold tracking-tight" style="color:var(--vs-text)">{% trans "Chromebook" %}</h3>
+          <p class="mt-2 text-sm leading-6" style="color:var(--vs-text-2)">{% trans "Use the extension for browsing, or the Android app to cover the whole Chromebook." %}</p>
+          <span class="mt-3 inline-block text-sm font-semibold" style="color:var(--vs-600)">{% trans "Free VPN for Chromebook →" %}</span>
+        </a>
+        <a href="{% url 'free_vpn_iphone' %}" class="vs-card vs-reveal block" style="transition-delay:.15s">
+          <h3 class="font-bold tracking-tight" style="color:var(--vs-text)">{% trans "iPhone" %}</h3>
+          <p class="mt-2 text-sm leading-6" style="color:var(--vs-text-2)">{% trans "The iOS app is still in development. Here's where it stands." %}</p>
+          <span class="mt-3 inline-block text-sm font-semibold" style="color:var(--vs-600)">{% trans "iPhone status →" %}</span>
+        </a>
+      </div>
+    </div>
+
     <!-- Premium köprüsü -->
     <div class="mt-16 rounded-3xl p-8 md:p-10 text-center vs-reveal"
          style="background:linear-gradient(135deg, color-mix(in srgb, var(--vs-500) 10%, transparent), color-mix(in srgb, var(--vs-fuchsia) 8%, transparent)); border:1px solid var(--vs-line)">

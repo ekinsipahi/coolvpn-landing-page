@@ -29,6 +29,7 @@ SOURCES = {
     "free_vpn": ["landing/templates/landing/free_vpn.html"],
     "free_vpn_android": ["landing/templates/landing/mobile_app.html"],
     "free_vpn_iphone": ["landing/templates/landing/mobile_app_ios.html"],
+    "free_vpn_chromebook": ["landing/templates/landing/free_vpn_chromebook.html"],
     "best_vpn": ["landing/templates/landing/best_vpn.html"],
     "best_free_vpn_extension": ["landing/templates/landing/best_free_vpn_extension.html"],
     "faq": ["landing/templates/landing/faq.html", "landing/helpers/faq_content.py"],
@@ -93,5 +94,5 @@ class NoindexTests(TestCase):
         self.assertIn("noindex", self._robots("/account/delete/"))
 
     def test_money_pages_stay_indexable(self):
-        for path in ("/", "/best-free-vpn-extension/", "/free-vpn/", "/free-vpn-android/"):
+        for path in ("/", "/best-free-vpn-extension/", "/free-vpn/", "/free-vpn-android/", "/free-vpn-chromebook/"):
             self.assertIn("index,follow", self._robots(path), path)

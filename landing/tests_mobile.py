@@ -21,7 +21,7 @@ from django.conf import settings
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from landing.views_mobile import ANDROID_FAQ, IOS_FAQ, SCREENS
+from landing.views_mobile import ANDROID_FAQ, CHROMEBOOK_FAQ, IOS_FAQ, SCREENS
 
 
 def _schema_blocks(resp) -> list:
@@ -150,3 +150,51 @@ class MobileRoutingTests(TestCase):
         html = self.client.get(reverse("home")).content.decode()
         self.assertIn(reverse("free_vpn_android"), html)
         self.assertIn(reverse("free_vpn_iphone"), html)
+
+
+class ChromebookPageTests(TestCase):
+    """/free-vpn-chromebook/ — iki gerçek yol (eklenti + Play uygulaması).
+
+    Korunan iddialar: eklenti yalnız tarayıcıyı korur; okul/iş cihazındaki
+    yönetici kısıtlamasını aşma vaadi yok; uydurma puan yok.
+    """
+
+    def setUp(self):
+        self.resp = self.client.get(reverse("free_vpn_chromebook"))
+        self.html = self.resp.content.decode()
+
+    def test_page_renders_and_is_indexable(self):
+        self.assertEqual(self.resp.status_code, 200)
+        self.assertIn("index,follow", self.html)
+
+    def test_title_and_h1_carry_the_keyword(self):
+        self.assertIn("<title>Free VPN for Chromebook", self.html)
+        h1 = self.html[self.html.index("<h1"):self.html.index("</h1>")]
+        self.assertIn("free VPN for Chromebook", h1)
+
+    def test_both_install_paths_are_on_the_page(self):
+        self.assertIn(settings.PLAY_STORE_URL, self.html)
+        self.assertIn("Add the free extension", self.html)
+
+    def test_no_dead_app_store_badge_here(self):
+        self.assertNotIn("apps.apple.com", self.html)
+        self.assertNotIn('class="ms-badge ms-ios', self.html)
+
+    def test_no_invented_ratings(self):
+        for bad in ("aggregateRating", "ratingValue", "reviewCount"):
+            self.assertNotIn(bad, self.html)
+
+    def test_faq_matches_the_schema(self):
+        faq = next(b for b in _schema_blocks(self.resp) if b["@type"] == "FAQPage")
+        self.assertEqual([q["name"] for q in faq["mainEntity"]], [q for q, _ in CHROMEBOOK_FAQ])
+
+    def test_it_does_not_promise_to_beat_school_filters(self):
+        low = self.html.lower()
+        for bad in ("bypass", "unblock", "get around school"):
+            self.assertNotIn(bad, low)
+
+    def test_site_links_to_it(self):
+        for name in ("home", "free_vpn", "free_vpn_android", "best_free_vpn_extension"):
+            html = self.client.get(reverse(name)).content.decode()
+            self.assertIn(reverse("free_vpn_chromebook"), html, name)
+        self.assertIn("/free-vpn-chromebook/", self.client.get("/sitemap.xml").content.decode())

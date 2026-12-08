@@ -58,7 +58,7 @@ from django.contrib.sitemaps.views import sitemap as sitemap_view
 from core.sitemaps import SITEMAPS
 from landing.views_faq import faq as faq_view
 from landing.views_changelog import changelog as changelog_view
-from landing.views_mobile import free_vpn_android, free_vpn_iphone
+from landing.views_mobile import free_vpn_android, free_vpn_chromebook, free_vpn_iphone
 
 urlpatterns = [
     path("i18n/", include("django.conf.urls.i18n")),  # dil değişimi
@@ -108,6 +108,7 @@ urlpatterns += i18n_patterns(
     # Mobil uygulama SEO sayfalari (landing/views_mobile.py)
     path("free-vpn-android/", free_vpn_android, name="free_vpn_android"),
     path("free-vpn-iphone/", free_vpn_iphone, name="free_vpn_iphone"),
+    path("free-vpn-chromebook/", free_vpn_chromebook, name="free_vpn_chromebook"),
     # namespaced groups
     path("features/", include(features_patterns, namespace="features")),
     path("advantages/", include(advantages_patterns, namespace="advantages")),

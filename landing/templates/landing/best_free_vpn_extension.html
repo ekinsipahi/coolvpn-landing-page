@@ -260,6 +260,10 @@
           {% trans "On your phone you need an app rather than an extension. VPNsterr for Android is free on Google Play, with the same no-sign-up, zero-logs approach." %}
           <a class="underline" style="color:var(--vs-600)" href="{% url 'free_vpn_android' %}">{% trans "Free VPN for Android" %}</a>
         </p>
+        <p class="mt-3 text-[15px] leading-7" style="color:var(--vs-text-2)">
+          {% trans "On a Chromebook you get both options: the extension for your browsing, or the Android app from Google Play to cover the whole device." %}
+          <a class="underline" style="color:var(--vs-600)" href="{% url 'free_vpn_chromebook' %}">{% trans "Free VPN for Chromebook" %}</a>
+        </p>
       </section>
 
       <section id="browsers">

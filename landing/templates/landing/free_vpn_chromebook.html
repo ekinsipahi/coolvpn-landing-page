@@ -1,0 +1,284 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ seo_title }}{% endblock %}
+{% block meta_description %}{{ seo_description }}{% endblock %}
+
+{% block header %}{% include "partials/navbar.html" %}{% endblock %}
+
+{% block head_extra %}{% include "partials/mobile_app_css.html" %}{% endblock %}
+
+{% block schema_jsonld %}
+<script type="application/ld+json">{{ schema_json|safe }}</script>
+{% endblock %}
+
+{% block content %}
+
+<section class="vs-section !pt-10 md:!pt-14">
+  <div class="vs-shell">
+    <div class="max-w-3xl">
+      <span class="vs-badge-hot">Chrome extension + Android app · No sign-up</span>
+      <h1 class="vs-h2 !text-4xl md:!text-5xl !mt-5">A free VPN for Chromebook, two ways</h1>
+      <p class="vs-sub">
+        A Chromebook can run VPNsterr in two different ways. The free VPN extension installs from the
+        Chrome Web Store and protects your browsing. The free Android app installs from Google Play and
+        covers the whole Chromebook. Both are unlimited, neither asks you to create an account, and
+        neither keeps activity logs. Here's which one to pick and how to set it up.
+      </p>
+      <p class="mt-4 text-sm" style="color:var(--vs-text-2)">
+        Updated <time datetime="{{ updated|date:'Y-m-d' }}">{{ updated|date:"F j, Y" }}</time>
+      </p>
+      <div class="mt-8 flex flex-col sm:flex-row sm:items-center gap-4">
+        <a href="{% if chrome_store_url %}{{ chrome_store_url }}{% else %}{% url 'vpn_extension' %}{% endif %}"
+           {% if chrome_store_url %}target="_blank" rel="noopener"{% endif %}
+           class="vs-btn vs-btn-primary vs-btn-lg"
+           data-ga-event="chrome_store_click" data-ga-label="chromebook_hero">
+          Add the free extension
+          <svg class="h-5 w-5 rtl:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </a>
+        {% include "partials/store_badges.html" with ga_label="chromebook_hero" hide_ios=True %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="extension-or-app" class="vs-section-alt scroll-mt-28">
+  <div class="vs-shell">
+    <div class="max-w-2xl">
+      <span class="vs-eyebrow">Pick one</span>
+      <h2 class="vs-h2">Chromebook VPN extension or Android app?</h2>
+      <p class="vs-sub">
+        The difference is what gets protected. A browser extension can only route the browser's own
+        traffic. An Android VPN app sits lower down: Google's own Chromebook help notes that a VPN from an
+        Android app typically carries traffic from Chrome windows, Chrome apps and Android apps.
+      </p>
+    </div>
+
+    <div class="mt-10 overflow-x-auto">
+      <table class="w-full min-w-[560px] text-left text-sm">
+        <thead>
+          <tr style="color:var(--vs-text)">
+            <th class="py-3 pr-4 font-semibold"></th>
+            <th class="py-3 pr-4 font-semibold">VPN extension</th>
+            <th class="py-3 font-semibold">Android app</th>
+          </tr>
+        </thead>
+        <tbody style="color:var(--vs-text-2)">
+          <tr class="border-t" style="border-color:var(--vs-line)">
+            <th scope="row" class="py-3 pr-4 font-medium" style="color:var(--vs-text)">Install from</th>
+            <td class="py-3 pr-4">Chrome Web Store</td>
+            <td class="py-3">Google Play (if your Chromebook has it)</td>
+          </tr>
+          <tr class="border-t" style="border-color:var(--vs-line)">
+            <th scope="row" class="py-3 pr-4 font-medium" style="color:var(--vs-text)">What it protects</th>
+            <td class="py-3 pr-4">Your Chrome browsing</td>
+            <td class="py-3">Chrome windows, Chrome apps and Android apps</td>
+          </tr>
+          <tr class="border-t" style="border-color:var(--vs-line)">
+            <th scope="row" class="py-3 pr-4 font-medium" style="color:var(--vs-text)">Choose which sites use it</th>
+            <td class="py-3 pr-4"><a class="underline" style="color:var(--vs-600)" href="{% url 'feature_detail' 'per-tab-routing' %}">Yes, tab by tab</a></td>
+            <td class="py-3">No, the whole device goes through it</td>
+          </tr>
+          <tr class="border-t" style="border-color:var(--vs-line)">
+            <th scope="row" class="py-3 pr-4 font-medium" style="color:var(--vs-text)">Account needed</th>
+            <td class="py-3 pr-4">No</td>
+            <td class="py-3">No</td>
+          </tr>
+          <tr class="border-t" style="border-color:var(--vs-line)">
+            <th scope="row" class="py-3 pr-4 font-medium" style="color:var(--vs-text)">Free tier</th>
+            <td class="py-3 pr-4">Unlimited, ads, standard speed</td>
+            <td class="py-3">Unlimited, ads, standard speed</td>
+          </tr>
+          <tr class="border-t" style="border-color:var(--vs-line)">
+            <th scope="row" class="py-3 pr-4 font-medium" style="color:var(--vs-text)">Best for</th>
+            <td class="py-3 pr-4">Browsing on public Wi-Fi, hiding your IP from websites</td>
+            <td class="py-3">Covering apps as well as the browser</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="mt-8 max-w-3xl text-[15px] leading-7" style="color:var(--vs-text-2)">
+      If you mostly live in the browser, start with the extension: it's lighter and you can decide site by
+      site what goes through the VPN. If you use Android apps on your Chromebook and want those covered
+      too, use the app instead. You don't need both running at once, and one Premium subscription works
+      in either.
+    </p>
+  </div>
+</section>
+
+<section id="install-extension" class="vs-section scroll-mt-28">
+  <div class="vs-shell">
+    <div class="max-w-2xl">
+      <span class="vs-eyebrow">One minute</span>
+      <h2 class="vs-h2">How to add the free VPN extension on a Chromebook</h2>
+      <p class="vs-sub">
+        ChromeOS runs the same Chrome as a Windows or Mac computer, so the VPNsterr extension installs
+        exactly the same way. There is no separate Chromebook version to look for.
+      </p>
+    </div>
+    <ol class="mt-10 grid gap-4 md:grid-cols-3">
+      <li class="vs-card vs-reveal">
+        <span class="vs-badge">Step 1</span>
+        <h3 class="mt-3 font-bold tracking-tight" style="color:var(--vs-text)">Open the Chrome Web Store listing</h3>
+        <p class="mt-2 text-sm leading-6" style="color:var(--vs-text-2)">
+          {% if chrome_store_url %}<a class="underline" style="color:var(--vs-600)" href="{{ chrome_store_url }}" target="_blank" rel="noopener">Open VPNsterr on the Chrome Web Store</a>{% else %}<a class="underline" style="color:var(--vs-600)" href="{% url 'vpn_extension' %}">Open VPNsterr on the Chrome Web Store</a>{% endif %}
+          and click <em>Add to Chrome</em>.
+        </p>
+      </li>
+      <li class="vs-card vs-reveal" style="transition-delay:.07s">
+        <span class="vs-badge">Step 2</span>
+        <h3 class="mt-3 font-bold tracking-tight" style="color:var(--vs-text)">Pin it</h3>
+        <p class="mt-2 text-sm leading-6" style="color:var(--vs-text-2)">
+          Click the puzzle-piece icon next to the address bar and pin VPNsterr, so it's one click away.
+        </p>
+      </li>
+      <li class="vs-card vs-reveal" style="transition-delay:.14s">
+        <span class="vs-badge">Step 3</span>
+        <h3 class="mt-3 font-bold tracking-tight" style="color:var(--vs-text)">Press Connect</h3>
+        <p class="mt-2 text-sm leading-6" style="color:var(--vs-text-2)">
+          No sign-up step. Your tabs now leave through the VPN, with
+          <a class="underline" style="color:var(--vs-600)" href="{% url 'feature_detail' 'webrtc' %}">WebRTC leaks blocked</a>
+          so sites can't see your real IP through the back door.
+        </p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section id="install-android-app" class="vs-section-alt scroll-mt-28">
+  <div class="vs-shell">
+    <div class="max-w-2xl">
+      <span class="vs-eyebrow">Two minutes</span>
+      <h2 class="vs-h2">How to install the free VPN app on a Chromebook</h2>
+      <p class="vs-sub">
+        Most recent Chromebooks run Android apps from Google Play. If yours does, the VPNsterr Android
+        app installs like any other app and protects more than the browser.
+      </p>
+    </div>
+    <ol class="mt-10 grid gap-4 md:grid-cols-3">
+      <li class="vs-card vs-reveal">
+        <span class="vs-badge">Step 1</span>
+        <h3 class="mt-3 font-bold tracking-tight" style="color:var(--vs-text)">Open Google Play</h3>
+        <p class="mt-2 text-sm leading-6" style="color:var(--vs-text-2)">
+          Use the <em>Get it on Google Play</em> button on this page, or open the Play Store from the
+          Launcher and search for VPNsterr.
+        </p>
+      </li>
+      <li class="vs-card vs-reveal" style="transition-delay:.07s">
+        <span class="vs-badge">Step 2</span>
+        <h3 class="mt-3 font-bold tracking-tight" style="color:var(--vs-text)">Install VPNsterr — Fast Secure VPN</h3>
+        <p class="mt-2 text-sm leading-6" style="color:var(--vs-text-2)">
+          It's the same app as on Android phones. Nothing to configure and nothing to sign up for.
+        </p>
+      </li>
+      <li class="vs-card vs-reveal" style="transition-delay:.14s">
+        <span class="vs-badge">Step 3</span>
+        <h3 class="mt-3 font-bold tracking-tight" style="color:var(--vs-text)">Connect and accept the prompt</h3>
+        <p class="mt-2 text-sm leading-6" style="color:var(--vs-text-2)">
+          ChromeOS asks once for VPN permission, as it does for every VPN app. You can also make it
+          always-on from the Android settings under Settings → Apps → Google Play preferences.
+        </p>
+      </li>
+    </ol>
+    <div class="mt-10">
+      {% include "partials/store_badges.html" with ga_label="chromebook_install" hide_ios=True %}
+    </div>
+    <p class="mt-6 max-w-3xl text-sm leading-6" style="color:var(--vs-text-2)">
+      No Play Store on your Chromebook? Some older and managed models don't have it. The extension works
+      on every Chromebook that runs Chrome, so use that instead.
+      More about the app: <a class="underline" style="color:var(--vs-600)" href="{% url 'free_vpn_android' %}">free VPN for Android</a>.
+    </p>
+  </div>
+</section>
+
+<section id="school-and-work" class="vs-section scroll-mt-28">
+  <div class="vs-shell">
+    <div class="grid gap-10 lg:grid-cols-2 items-start">
+      <div>
+        <h2 class="text-2xl md:text-3xl font-bold tracking-tight" style="color:var(--vs-text)">School or work Chromebook?</h2>
+        <div class="mt-4 space-y-4 text-[15px] leading-7" style="color:var(--vs-text-2)">
+          <p>
+            If a school or employer manages your Chromebook, they decide what can run on it. Administrators
+            can block Chrome extensions, switch off Google Play, and push their own network rules. When the
+            install button is greyed out or the Play Store is missing, that's usually why.
+          </p>
+          <p>
+            We don't publish ways around those controls. VPNsterr is for your own devices: personal
+            Chromebooks, public Wi-Fi at a café or airport, and keeping your IP address away from the
+            websites you visit. If you need a VPN on a managed device, ask whoever manages it.
+          </p>
+        </div>
+      </div>
+      <div>
+        <h2 class="text-2xl md:text-3xl font-bold tracking-tight" style="color:var(--vs-text)">Is a free Chromebook VPN safe?</h2>
+        <div class="mt-4 space-y-4 text-[15px] leading-7" style="color:var(--vs-text-2)">
+          <p>
+            Only if you know how it pays for itself. A VPN sees all the traffic you send through it, so a
+            free one that won't say where its money comes from is usually selling something about you.
+          </p>
+          <p>
+            Ours is paid for by ads in the free tier and by Premium subscribers. It keeps
+            <a class="underline" style="color:var(--vs-600)" href="{% url 'feature_detail' 'no-logs' %}">zero activity logs</a>,
+            so there is no browsing history to sell or hand over. The full answer is on
+            <a class="underline" style="color:var(--vs-600)" href="{% url 'free_vpn' %}#how-free-works">how our free VPN is funded</a>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="vs-section-alt">
+  <div class="vs-shell">
+    <div class="max-w-2xl">
+      <span class="vs-eyebrow">FAQ</span>
+      <h2 class="vs-h2">Free VPN for Chromebook — common questions</h2>
+    </div>
+    <div class="mt-10 max-w-3xl space-y-3">
+      {% for q, a in faq %}
+      <details class="vs-card vs-reveal !p-0 group" {% if forloop.first %}open{% endif %}>
+        <summary class="cursor-pointer list-none px-6 py-5 flex items-start justify-between gap-4">
+          <h3 class="font-semibold text-[15px] tracking-tight" style="color:var(--vs-text)">{{ q }}</h3>
+          <svg class="h-5 w-5 shrink-0 mt-0.5 transition-transform duration-200 group-open:rotate-45"
+               style="color:var(--vs-text-2)" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </summary>
+        <p class="px-6 pb-5 -mt-1 text-sm leading-6" style="color:var(--vs-text-2)">{{ a }}</p>
+      </details>
+      {% endfor %}
+    </div>
+    <p class="mt-8 text-sm" style="color:var(--vs-text-2)">
+      Comparing options? See <a href="{% url 'best_free_vpn_extension' %}" class="underline" style="color:var(--vs-600)">the 10 best free VPN extensions for Chrome</a>,
+      or browse the <a href="{% url 'faq' %}" class="underline" style="color:var(--vs-600)">full FAQ</a>.
+    </p>
+  </div>
+</section>
+
+<section class="vs-section">
+  <div class="vs-shell">
+    <div class="vs-card vs-reveal text-center !p-10 md:!p-14"
+         style="background:var(--vs-grad-cta); border:none; box-shadow:var(--vs-shadow-lg)">
+      <h2 class="text-2xl md:text-4xl font-extrabold tracking-tight text-white">
+        Put a free VPN on your Chromebook
+      </h2>
+      <p class="mt-3 text-white/85 max-w-xl mx-auto text-[15px] leading-7">
+        Unlimited, no account, nothing logged. Start free, and decide later whether Premium is worth
+        {{ ui_currency_symbol }}{{ ui_monthly }} a month to you.
+      </p>
+      <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+        <a href="{% if chrome_store_url %}{{ chrome_store_url }}{% else %}{% url 'vpn_extension' %}{% endif %}"
+           {% if chrome_store_url %}target="_blank" rel="noopener"{% endif %}
+           class="vs-btn vs-btn-lg" style="background:#fff; color:var(--vs-700)"
+           data-ga-event="chrome_store_click" data-ga-label="chromebook_footer">
+          Add the free extension
+        </a>
+        {% include "partials/store_badges.html" with ga_label="chromebook_footer" hide_ios=True %}
+      </div>
+    </div>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block footer %}{% include "partials/footer.html" %}{% endblock %}

@@ -1,4 +1,4 @@
-"""Mobil uygulama SEO sayfaları — /free-vpn-android/ ve /free-vpn-iphone/.
+"""Cihaz SEO sayfaları — /free-vpn-android/, /free-vpn-iphone/, /free-vpn-chromebook/.
 
 Ayrı dosyada: views.py zaten çok büyük ve paralel geliştirmede sürekli
 çakışıyor (views_faq.py / views_support.py ile aynı gerekçe).
@@ -18,6 +18,7 @@ Sayfada BİLEREK olmayan şeyler:
 from __future__ import annotations
 
 import json
+from datetime import date
 
 from django.conf import settings
 from django.shortcuts import render
@@ -208,9 +209,9 @@ def free_vpn_android(request):
     ctx = {
         "seo_title": "Free VPN for Android — Unlimited, No Sign-Up | VPNsterr",
         "seo_description": (
-            "Download the free VPN app for Android: unlimited data, no account, zero "
-            "activity logs, one tap to connect. Get it on Google Play — Premium from "
-            "$4.99/mo removes ads."
+            "Free VPN for Android without registration: unlimited data, no account, "
+            "zero activity logs, one tap to connect. Get it on Google Play — Premium "
+            "from $4.99/mo removes ads."
         ),
         "screens": SCREENS,
         "faq": ANDROID_FAQ,
@@ -245,3 +246,89 @@ def free_vpn_iphone(request):
         **ctx_ui,
     }
     return render(request, "landing/mobile_app_ios.html", ctx)
+
+
+# ---------------------------------------------------------------------------
+# /free-vpn-chromebook/
+#
+# NEDEN AYRI SAYFA (2026-12-09): "vpn extension for chromebook" US'de ayda
+# 1.900 arama, SD 40 (Ubersuggest) — eklenti kümesinde hacmi ölçülebilen en
+# büyük terim. Tarayıcı klonu değil (owner free-vpn-for-chrome tarzı klon
+# sayfaları yasakladı): Chromebook bir cihaz ve elimizde ona giden İKİ
+# gerçek yol var — Chrome eklentisi ve Play'deki Android uygulaması (AAB
+# x86_64 ABI'yi ChromeOS için bilerek taşıyor). Hangisinin neyi koruduğu
+# ChromeOS'a özgü, başka hiçbir sayfamızda yok.
+#
+# Kaynak: Google Chromebook Help 1282338 — Android VPN uygulaması tipik
+# olarak Chrome pencereleri, Chrome uygulamaları ve Android uygulamalarının
+# trafiğini tünelden geçirir; Play Store her Chromebook'ta yok; okul/iş
+# cihazında yönetici Play'i kapatabilir. Sayfa bunun ötesine geçmiyor
+# (Linux uygulamaları için iddia YOK). Okul filtresini aşma vaadi de YOK.
+# ---------------------------------------------------------------------------
+
+CHROMEBOOK_FAQ = [
+    (
+        "Is there a free VPN for Chromebook?",
+        "Yes, and you have two ways to run it. ChromeOS runs Chrome, so the free "
+        "VPNsterr extension installs straight from the Chrome Web Store. If your "
+        "Chromebook has Google Play, the free VPNsterr Android app installs there "
+        "too. Both have an unlimited free tier with no account, funded by ads; "
+        "Premium removes the ads and unlocks full speed.",
+    ),
+    (
+        "Should I use the extension or the Android app on my Chromebook?",
+        "Use the extension if you only need the browser covered: it's lighter, and "
+        "per-tab routing lets you send some tabs through the VPN while others stay "
+        "direct. Use the Android app if you want the whole Chromebook covered — "
+        "Google notes that a VPN from an Android app typically carries traffic from "
+        "Chrome windows, Chrome apps and Android apps alike. You don't need both.",
+    ),
+    (
+        "Do I need to sign up to use a VPN on a Chromebook?",
+        "No. Neither the extension nor the Android app asks for an account on the "
+        "free tier. You only create one if you buy Premium, so the subscription "
+        "has somewhere to live.",
+    ),
+    (
+        "Why can't I install a VPN on my school Chromebook?",
+        "Because a school or workplace that manages the device decides what can be "
+        "installed on it. Administrators can block Chrome extensions and turn off "
+        "Google Play entirely. We don't offer ways around those controls — if you "
+        "need a VPN on a managed Chromebook, ask whoever runs it.",
+    ),
+    (
+        "Does a Chromebook VPN extension protect Android apps?",
+        "No. A browser extension can only route the browser's own traffic. Android "
+        "apps on the same Chromebook go out directly unless you use a VPN app "
+        "instead, which is exactly why we offer both.",
+    ),
+    (
+        "Does one Premium subscription cover my Chromebook and my phone?",
+        "Yes. Premium is tied to your account, not to a single device, so the same "
+        "subscription works in the extension and in the Android app — on a "
+        "Chromebook, a phone or both.",
+    ),
+]
+
+
+def free_vpn_chromebook(request):
+    """/free-vpn-chromebook/ — eklenti + Android uygulaması, ChromeOS'a özgü içerik."""
+    ctx_ui, _region = build_ui_context(request)
+    ctx = {
+        "seo_title": "Free VPN for Chromebook — Extension or Android App | VPNsterr",
+        "seo_description": (
+            "Two free ways to use a VPN on a Chromebook: the VPNsterr extension from the "
+            "Chrome Web Store or the Android app from Google Play. Unlimited, no "
+            "sign-up, zero activity logs."
+        ),
+        "faq": CHROMEBOOK_FAQ,
+        "updated": date(2026, 12, 9),
+        "play_url": getattr(settings, "PLAY_STORE_URL", ""),
+        "app_store_url": getattr(settings, "APP_STORE_URL", ""),
+        "schema_json": json.dumps(
+            [_faq_schema(CHROMEBOOK_FAQ),
+             _breadcrumbs(request, "Free VPN for Chromebook", "free_vpn_chromebook")],
+            ensure_ascii=False),
+        **ctx_ui,
+    }
+    return render(request, "landing/free_vpn_chromebook.html", ctx)
