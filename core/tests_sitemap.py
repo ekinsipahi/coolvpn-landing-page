@@ -120,3 +120,55 @@ class SitemapWithBlogPostsTests(TestCase):
         body = r.content.decode()
         self.assertIn("/blog/", body)
         self.assertIn("<lastmod>", body)
+
+
+class SitemapCacheTests(TestCase):
+    """Sitemap botlar tarafından sık çekiliyor: isabette veritabanını yormasın."""
+
+    def _post(self, slug):
+        from django.utils import timezone
+
+        from blog.models import BlogCategory, BlogPost
+        cat, _ = BlogCategory.objects.get_or_create(slug="guides", defaults={"name": "Guides"})
+        return BlogPost.objects.create(title=slug, slug=slug, category=cat, body="<p>x</p>",
+                                       status=BlogPost.STATUS_PUBLISHED,
+                                       published_at=timezone.now() - timezone.timedelta(days=1))
+
+    def test_second_request_is_served_from_cache(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        self._post("one")
+        with CaptureQueriesContext(connection) as first:
+            r1 = self.client.get("/sitemap.xml")
+        with CaptureQueriesContext(connection) as second:
+            r2 = self.client.get("/sitemap.xml")
+        self.assertEqual(r1.content, r2.content)
+        sitemap_sql = [q["sql"] for q in second.captured_queries if "blog_" in q["sql"]]
+        self.assertEqual(sitemap_sql, [], "önbellek isabetinde blog tablosuna sorgu gitmemeli")
+        self.assertLess(len(second.captured_queries), len(first.captured_queries))
+
+    def test_category_list_is_one_query_not_one_per_category(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from blog.models import BlogCategory
+        from core.sitemaps import BlogCategorySitemap
+        for i in range(5):
+            BlogCategory.objects.create(name=f"C{i}", slug=f"c{i}")
+        self._post("two")
+        with CaptureQueriesContext(connection) as ctx:
+            items = BlogCategorySitemap().items()
+        self.assertEqual(len(ctx.captured_queries), 1)
+        self.assertEqual([c.slug for c in items], ["guides"])
+
+    def test_publishing_a_post_refreshes_the_cached_sitemap(self):
+        self.client.get("/sitemap.xml")
+        self._post("brand-new-post")
+        self.assertIn("brand-new-post", self.client.get("/sitemap.xml").content.decode())
+
+    def test_headers(self):
+        r = self.client.get("/sitemap.xml")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r["Content-Type"].startswith("application/xml"))
+        self.assertIn("s-maxage", r["Cache-Control"])
+        self.assertIn("<urlset", r.content.decode())

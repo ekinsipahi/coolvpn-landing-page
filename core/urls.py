@@ -54,8 +54,7 @@ products_patterns = (
     "products",
 )
 
-from django.contrib.sitemaps.views import sitemap as sitemap_view
-from core.sitemaps import SITEMAPS
+from core.sitemaps import cached_sitemap
 from landing.views_faq import faq as faq_view
 from landing.views_changelog import changelog as changelog_view
 from landing.views_mobile import free_vpn_android, free_vpn_chromebook, free_vpn_iphone
@@ -63,7 +62,7 @@ from landing.views_mobile import free_vpn_android, free_vpn_chromebook, free_vpn
 urlpatterns = [
     path("i18n/", include("django.conf.urls.i18n")),  # dil değişimi
     # SEO: dil prefixsiz, tüm dilleri hreflang alternates ile listeler
-    path("sitemap.xml", sitemap_view, {"sitemaps": SITEMAPS},
+    path("sitemap.xml", cached_sitemap,
          name="django.contrib.sitemaps.views.sitemap"),
 ]
 

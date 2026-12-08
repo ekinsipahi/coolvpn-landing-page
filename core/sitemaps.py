@@ -139,9 +139,11 @@ class BlogCategorySitemap(Sitemap):
     protocol = "https"
 
     def items(self):
+        # Tek sorgu: kategori başına .exists() (N+1) yerine join + distinct.
         from blog.models import BlogCategory, BlogPost
-        return [c for c in BlogCategory.objects.all()
-                if c.posts.filter(status=BlogPost.STATUS_PUBLISHED).exists()]
+        return list(BlogCategory.objects
+                    .filter(posts__status=BlogPost.STATUS_PUBLISHED)
+                    .distinct().order_by("pk"))
 
     def location(self, obj):
         return obj.absolute_url
@@ -153,3 +155,56 @@ SITEMAPS = {
     "blog-categories": BlogCategorySitemap,
 }
 
+
+
+# ---------------------------------------------------------------------------
+# Önbellekli sitemap view'i.
+#
+# Sitemap her istekte birkaç sorgu + tüm URL'lerin render'ı demek; botlar
+# (Google, Bing, Yandex, SEO tarayıcıları) bunu sık çeker. Çıktı dil ve
+# kullanıcıdan bağımsız, o yüzden hazır XML tek bir anahtarda tutulur:
+# isabette tek cache okuması, veritabanına sorgu yok. Blog yazısı
+# kaydedilince/silinince anahtar silinir, gerisi SITEMAP_TTL'de tazelenir.
+# Cache-Control ile Cloudflare da kenarda saklayabilir.
+# ---------------------------------------------------------------------------
+SITEMAP_CACHE_KEY = "sitemap:xml:v1"
+SITEMAP_TTL = 6 * 60 * 60
+_KEEP_HEADERS = ("X-Robots-Tag", "Last-Modified")
+
+
+def cached_sitemap(request):
+    from django.contrib.sitemaps.views import sitemap as sitemap_view
+    from django.core.cache import cache
+    from django.http import HttpResponse
+
+    hit = cache.get(SITEMAP_CACHE_KEY)
+    if hit is None:
+        resp = sitemap_view(request, sitemaps=SITEMAPS)
+        resp.render()
+        if resp.status_code != 200:
+            return resp  # hatayı önbelleğe yazma
+        hit = {"body": resp.content,
+               "headers": {h: resp[h] for h in _KEEP_HEADERS if resp.has_header(h)}}
+        cache.set(SITEMAP_CACHE_KEY, hit, SITEMAP_TTL)
+    out = HttpResponse(hit["body"], content_type="application/xml; charset=utf-8")
+    for h, v in hit["headers"].items():
+        out[h] = v
+    out["Cache-Control"] = "public, max-age=3600, s-maxage=21600"
+    return out
+
+
+def _drop_sitemap_cache(**_kwargs):
+    from django.core.cache import cache
+    cache.delete(SITEMAP_CACHE_KEY)
+
+
+def _connect_invalidation():
+    from django.db.models.signals import post_delete, post_save
+    for sender in ("blog.BlogPost", "blog.BlogCategory"):
+        post_save.connect(_drop_sitemap_cache, sender=sender,
+                          dispatch_uid=f"sitemap-cache-save-{sender}")
+        post_delete.connect(_drop_sitemap_cache, sender=sender,
+                            dispatch_uid=f"sitemap-cache-delete-{sender}")
+
+
+_connect_invalidation()
