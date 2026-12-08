@@ -84,7 +84,9 @@ class StaticViewSitemap(Sitemap):
                       .filter(status=BlogPost.STATUS_PUBLISHED,
                               published_at__lte=timezone.now())
                       .order_by("-updated_at").values_list("updated_at", flat=True).first())
-            return latest
+            # date döndür: LASTMOD'daki date'lerle aynı sitemap'te karşılaştırılıyor,
+            # datetime gelirse Django TypeError atar ve sitemap 500 olur.
+            return timezone.localdate(latest) if latest else None
         key = "feature" if item.startswith("feature:") else item
         return self.LASTMOD.get(key)
 

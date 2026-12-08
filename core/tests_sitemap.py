@@ -96,3 +96,27 @@ class NoindexTests(TestCase):
     def test_money_pages_stay_indexable(self):
         for path in ("/", "/best-free-vpn-extension/", "/free-vpn/", "/free-vpn-android/", "/free-vpn-chromebook/"):
             self.assertIn("index,follow", self._robots(path), path)
+
+
+class SitemapWithBlogPostsTests(TestCase):
+    """2026-12-09 canlıda 500: blog:index lastmod'u datetime, diğerleri date.
+
+    Django aynı sitemap içindeki lastmod'ları karşılaştırıyor; date ile datetime
+    karşılaştırılamaz (TypeError). Yerel testlerde blog boştu, prod'da değil.
+    """
+
+    def setUp(self):
+        from django.utils import timezone
+
+        from blog.models import BlogCategory, BlogPost
+        cat = BlogCategory.objects.create(name="Guides", slug="guides")
+        BlogPost.objects.create(title="A post", slug="a-post", category=cat, body="<p>x</p>",
+                                status=BlogPost.STATUS_PUBLISHED,
+                                published_at=timezone.now() - timezone.timedelta(days=1))
+
+    def test_sitemap_renders_with_published_posts(self):
+        r = self.client.get("/sitemap.xml")
+        self.assertEqual(r.status_code, 200)
+        body = r.content.decode()
+        self.assertIn("/blog/", body)
+        self.assertIn("<lastmod>", body)
