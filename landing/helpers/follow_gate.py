@@ -19,10 +19,17 @@ eligible_promoted, promoted_platform_options, tier_first; models.weight):
   4. inside a tier the pick is weighted: priority x heat (hot 10, high 3,
      normal 1, low 0.5, cold 0.25).
 
-Privacy: the country is Cloudflare's CF-IPCountry header for this request. It
-is used for this choice, travels inside the signed ctx token so events are
-reported with the country the user really came from, and is never stored with
-anything that identifies the user. No IP address is stored anywhere.
+What Linksterr gets (owner 2026-12-09: "öncesinde tam IP'sini öğreniriz",
+"/r/ kısmında hesapların adlarını da alıyoruz"): like its own /r/ gate, each
+event carries the visitor's IP address and browser user agent, and a confirm
+carries the username they typed. The IP is the one the gate was requested
+from, BEFORE the VPN is on (the extension only asks while disconnected), and it
+travels in the signed ctx token, so an event sent later through the VPN still
+reports the user's real IP and country, never our exit server's. The privacy
+policy promises no IP AFTER connection; this is before it, and disclosed in the
+extension's consent screen and the policy. VPNsterr keeps these only in the
+outbox until Linksterr has them; Linksterr does the fraud checks (proxy/VPN/
+hosting, device dedup) the same way as for /r/.
 """
 from __future__ import annotations
 
@@ -45,6 +52,8 @@ MAX_DONE_IDS = 300
 MAX_EVENT_AGE_SECONDS = 7 * 24 * 60 * 60
 
 _CC_RE = re.compile(r"^[A-Z]{2}$")
+_USERNAME_RE = re.compile(r"^[A-Za-z0-9._]{1,30}$")
+UA_MAX = 300
 _CLIENT_ID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 _HANDLE_PATTERNS = {
     "tiktok": re.compile(r"tiktok\.com/@([A-Za-z0-9._]{2,24})", re.I),
@@ -171,10 +180,26 @@ def public(c: dict) -> dict:
             "headline": c.get("headline", ""), "body": c.get("body", ""), "cta_text": c.get("cta_text", "")}
 
 
-def make_ctx(cc: str) -> tuple[str, str]:
-    """(token, nonce). The token is signed by us; the extension only echoes it."""
+def client_ip(request) -> str:
+    """The visitor's own IP: Cloudflare's CF-Connecting-IP, else the first
+    X-Forwarded-For hop (Render), else REMOTE_ADDR. "" if none parses."""
+    import ipaddress
+    for raw in (request.META.get("HTTP_CF_CONNECTING_IP", ""),
+                request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[0],
+                request.META.get("REMOTE_ADDR", "")):
+        try:
+            return str(ipaddress.ip_address(raw.strip()))
+        except ValueError:
+            continue
+    return ""
+
+
+def make_ctx(cc: str, ip: str = "", ua: str = "") -> tuple[str, str]:
+    """(token, nonce). Signed by us; the extension only echoes it back with its
+    events. Holds the country, IP and user agent seen BEFORE the VPN connects."""
     nonce = get_random_string(20)
-    return signing.dumps({"c": cc, "n": nonce}, salt=CTX_SALT, compress=False), nonce
+    data = {"c": cc, "n": nonce, "i": ip, "u": (ua or "")[:UA_MAX]}
+    return signing.dumps(data, salt=CTX_SALT, compress=True), nonce
 
 
 def read_ctx(token: str) -> dict | None:
@@ -184,8 +209,22 @@ def read_ctx(token: str) -> dict | None:
         return None
     if not isinstance(data, dict) or not isinstance(data.get("n"), str):
         return None
-    cc = data.get("c") if isinstance(data.get("c"), str) else ""
-    return {"country": cc if _CC_RE.match(cc) else "", "nonce": data["n"]}
+    def text(key, limit):
+        value = data.get(key)
+        return value[:limit] if isinstance(value, str) else ""
+    cc = text("c", 2)
+    return {"country": cc if _CC_RE.match(cc) else "", "nonce": data["n"],
+            "ip": text("i", 45), "ua": text("u", UA_MAX)}
+
+
+def clean_username(raw) -> str:
+    """What the user typed as their own handle -> "name" or "" (dropped).
+    The extension already turned Cyrillic keyboard input into Latin; this is
+    the server-side check Linksterr's contract needs: [A-Za-z0-9._]{1,30}."""
+    if not isinstance(raw, str):
+        return ""
+    name = raw.strip().lstrip("@")
+    return name if _USERNAME_RE.match(name) else ""
 
 
 def event_id(nonce: str, client_id: str) -> str:
@@ -219,9 +258,10 @@ def clean_event(e, ctx: dict, known: set[int] | None, now) -> dict | None:
         "at": (now - timedelta(seconds=age)).isoformat(),
         "placement": PLACEMENT,
         "country": ctx["country"],
-        # Sent from the user's own connection before the VPN is on; we run no
-        # bot/proxy scoring of our own, Linksterr's "clean" means "not flagged".
+        # We run no bot/proxy scoring of our own: Linksterr judges the IP.
         "clean": True,
+        "ip": ctx.get("ip", ""),
+        "ua": ctx.get("ua", ""),
     }
     if kind == "back":
         seconds = e.get("seconds", 0)
@@ -230,6 +270,9 @@ def clean_event(e, ctx: dict, known: set[int] | None, now) -> dict | None:
         out["seconds"] = min(max(0, int(seconds)), 120)
     if kind == "confirm":
         out["turnstile"] = "skip"
+        username = clean_username(e.get("username"))
+        if username:
+            out["username"] = username
     return out
 
 

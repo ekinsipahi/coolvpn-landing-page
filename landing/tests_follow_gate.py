@@ -6,7 +6,8 @@ What these pin down (owner 2026-12-09):
     priority x heat weights inside a tier;
   * a followed campaign is never asked again, the rest keep coming;
   * the requests we sign are exactly what Linksterr's verify() accepts;
-  * nothing identifying is stored or sent: no IP, no device id;
+  * like Linksterr's /r/ gate, events carry the user's IP + user agent from
+    BEFORE the VPN connects (never our exit server's) and the typed username;
   * every failure answers "no gate" so the VPN still connects.
 """
 import hashlib
@@ -180,6 +181,12 @@ class GateEndpointTests(TestCase):
             with override_settings(EXTENSION_FOLLOW_GATE_SKIPPABLE=True):
                 self.assertTrue(self.get().json()["skippable"])
 
+    def test_never_cached_or_indexed(self):
+        with self.serve(camp(1)):
+            r = self.get()
+        self.assertEqual(r["Cache-Control"], "no-store")
+        self.assertEqual(r["X-Robots-Tag"], "noindex, nofollow")
+
     def test_both_platforms_ask_which_app(self):
         with self.serve(camp(1, "instagram"), camp(2, "tiktok")):
             data = self.get().json()
@@ -229,7 +236,9 @@ class GateEventTests(TestCase):
         resp = mock.Mock(status_code=200)
         resp.json.return_value = {"campaigns": [camp(1, "tiktok", priority_countries="RUSSIAN"), camp(2)]}
         with mock.patch.object(partner.requests, "get", return_value=resp):
-            self.ctx = self.client.get(reverse("extension_gate"), HTTP_CF_IPCOUNTRY="RU").json()["ctx"]
+            self.ctx = self.client.get(reverse("extension_gate"), HTTP_CF_IPCOUNTRY="RU",
+                                       HTTP_CF_CONNECTING_IP="198.51.100.7",
+                                       HTTP_USER_AGENT="Mozilla/5.0 (X11; Linux) Chrome/131").json()["ctx"]
 
     def post(self, events, ctx=None, cc="NL"):
         return self.client.post(reverse("extension_gate_events"),
@@ -245,11 +254,24 @@ class GateEventTests(TestCase):
         rows = list(GateEventOutbox.objects.values_list("payload", flat=True))
         self.assertEqual([p["type"] for p in rows], ["impression", "click", "confirm"])
         for p in rows:
-            # sent later through the VPN (NL exit), still reported as the user's RU
+            # sent later through the VPN (NL exit 203.0.113.9): still the user's own RU IP from before connecting
             self.assertEqual(p["country"], "RU")
+            self.assertEqual(p["ip"], "198.51.100.7")
+            self.assertEqual(p["ua"], "Mozilla/5.0 (X11; Linux) Chrome/131")
             self.assertEqual(p["placement"], "extension_connect")
             self.assertNotIn("203.0.113.9", json.dumps(p))
         self.assertEqual(rows[2]["turnstile"], "skip")
+
+    def test_confirm_carries_the_typed_username(self):
+        self.post([{"id": "a1b2c3d4-0001", "type": "confirm", "campaign": 1, "username": "@ivan.petrov_99"},
+                   {"id": "a1b2c3d4-0002", "type": "confirm", "campaign": 2, "username": "иван"},
+                   {"id": "a1b2c3d4-0003", "type": "click", "campaign": 1, "username": "ivan"}])
+        rows = {p["campaign"]: p for p in GateEventOutbox.objects.filter(payload__type="confirm")
+                .values_list("payload", flat=True)}
+        self.assertEqual(rows[1]["username"], "ivan.petrov_99")
+        self.assertNotIn("username", rows[2])                  # not a valid handle: dropped, event kept
+        click = GateEventOutbox.objects.get(payload__type="click").payload
+        self.assertNotIn("username", click)
 
     def test_retry_is_counted_once(self):
         ev = [{"id": "a1b2c3d4-0001", "type": "click", "campaign": 1}]
