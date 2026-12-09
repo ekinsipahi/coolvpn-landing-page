@@ -3,6 +3,7 @@ from django.urls import path, reverse_lazy
 from django.contrib.auth import views as auth_views
 from . import views
 from . import views_support
+from . import views_gate
 from django.views.generic import TemplateView
 
 
@@ -60,6 +61,9 @@ urlpatterns = [
     path("api/extension/login/", views.extension_login, name="extension_login"),
     path("extension/link", views.extension_link, name="extension_link"),
     path("api/extension/ad", views.extension_ad, name="extension_ad"),
+    # Free-plan follow gate: Linksterr promoted campaigns (views_gate.py).
+    path("api/extension/gate", views_gate.extension_gate, name="extension_gate"),
+    path("api/extension/gate/events", views_gate.extension_gate_events, name="extension_gate_events"),
     path("api/extension/link/claim", views.extension_link_claim, name="extension_link_claim"),
     path("api/extension/link/refresh", views.extension_link_refresh, name="extension_link_refresh"),
     path("api/extension/link/revoke", views.extension_link_revoke, name="extension_link_revoke"),

@@ -169,6 +169,26 @@ OLD_HOSTS = [h for h in os.environ.get("OLD_HOSTS", "coolvpn.app,www.coolvpn.app
 EXTENSION_SHARED_SECRET = os.environ.get("EXTENSION_SHARED_SECRET", "").strip().strip('"').strip("'").strip()
 EXTENSION_TOKEN_TTL_SECONDS = int(os.environ.get("EXTENSION_TOKEN_TTL_SECONDS", "3600"))  # prod .env'de: https://vpnsterr.com
 
+# ------------ Extension follow gate (Linksterr promoted campaigns)
+# Before a FREE user connects, the extension asks them to follow one sponsored
+# TikTok/Instagram account; campaigns and the report live in Linksterr
+# (landing/helpers/follow_gate.py). The secret is the same value Linksterr has
+# as PARTNER_SECRET_VPNSTERR, >= 32 chars; empty or short = gate off and the
+# extension connects as before. Never put it in the extension.
+LINKSTERR_PARTNER_BASE = os.environ.get("LINKSTERR_PARTNER_BASE", "https://linksterr.com").strip().rstrip("/")
+LINKSTERR_PARTNER_SECRET = os.environ.get("LINKSTERR_PARTNER_SECRET", "").strip().strip('"').strip("'").strip()
+# Kill switch without touching the secret (0 = no gate for anyone, at once).
+EXTENSION_FOLLOW_GATE = os.environ.get("EXTENSION_FOLLOW_GATE", "1").strip().lower() in ("1", "true", "yes", "on")
+# Use Cloudflare's country (CF-IPCountry) to order campaigns the way Linksterr
+# does (priority countries first). 0 = everyone gets the global order.
+EXTENSION_FOLLOW_GATE_GEO = os.environ.get("EXTENSION_FOLLOW_GATE_GEO", "1").strip().lower() in ("1", "true", "yes", "on")
+# 1 = the gate shows a "Skip" link that connects without following. Off by
+# default (owner: no connect without a follow); here so a Chrome Web Store
+# objection can be answered from the server, without a store resubmission.
+EXTENSION_FOLLOW_GATE_SKIPPABLE = os.environ.get("EXTENSION_FOLLOW_GATE_SKIPPABLE", "0").strip().lower() in ("1", "true", "yes", "on")
+# After a follow is confirmed, no gate for this many minutes on that browser.
+EXTENSION_FOLLOW_GATE_COOLDOWN_MIN = int(os.environ.get("EXTENSION_FOLLOW_GATE_COOLDOWN_MIN", "30") or 30)
+
 # ------------ Apps
 INSTALLED_APPS = [
     "django.contrib.admin",

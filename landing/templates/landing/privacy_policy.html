@@ -92,6 +92,7 @@
           <li><code>tabs</code> — {% trans "powers per-tab routing (choosing which tabs use the VPN). Page contents are never read." %}</li>
         </ul>
         <p class="mt-3">{% blocktrans trimmed %}In line with the Chrome Web Store User Data Policy: we only use extension data to provide the VPN's single purpose, we transmit connection data over encrypted channels, and we <strong>do not sell, rent or transfer user data</strong> to third parties for advertising, credit-worthiness or any unrelated purpose. The extension's free tier is supported by ads we serve ourselves from our own server; <strong>no advertising SDK runs inside the extension</strong> and these ads involve <strong>no behavioral profiling</strong> — we have no browsing data to profile you with.{% endblocktrans %}</p>
+        <p class="mt-3">{% blocktrans trimmed %}<strong>Sponsored follow step (free plan only).</strong> Before a free connection, the extension may ask you to follow one sponsored TikTok, Instagram or YouTube account; each account is asked only once, and Premium removes the step. To choose which account to show, our server uses the <strong>country of your IP address</strong> as reported by our CDN, so sponsors who asked for your region come first. What happens at this step (shown, profile opened, "I followed", closed) is reported, with that country and the time, to Linksterr, the service that runs these campaigns, so sponsors get a count. It is never linked to your IP address, device identifier, account or browsing, we do not ask for your social media username, and queued reports are deleted as soon as they are delivered.{% endblocktrans %}</p>
       </div>
 
       <div>
@@ -167,6 +168,7 @@
           <li>{% trans "payment processors (Google Play, Stripe, crypto gateways) — to take payment and confirm a subscription is genuine" %}</li>
           <li>{% trans "e-mail delivery and infrastructure providers — bound by data-processing agreements" %}</li>
           <li>{% trans "Google AdMob — only for ads in the free tier of the Android app, as described in section 3.3" %}</li>
+          <li>{% trans "Linksterr — runs the sponsored follow step of the free extension and receives only the anonymous step events described in section 3 (no IP address, identifier or browsing data)" %}</li>
         </ul>
         <p class="mt-2">{% trans "We disclose data if legally compelled, but since we keep no activity logs, there is no browsing history to hand over." %}</p>
       </div>

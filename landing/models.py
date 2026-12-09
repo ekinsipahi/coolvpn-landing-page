@@ -368,3 +368,25 @@ class PlayPurchase(models.Model):
         return f"{self.product_id} / {self.user_id} / {self.state}"
 
 
+
+
+class GateEventOutbox(models.Model):
+    """Follow-gate events waiting to be sent to Linksterr (extension free plan).
+
+    A queue, not a log: rows are deleted as soon as Linksterr has them (cron,
+    every 5 minutes) and anything older than 40 days is dropped unsent. A row
+    holds what Linksterr's partner API takes and nothing more: event type,
+    campaign id, time, the country Cloudflare saw and a random event id. No IP,
+    no device id, no account, no browsing data.
+    """
+
+    event_id = models.CharField(max_length=64, unique=True)
+    payload = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ("id",)
+
+    def __str__(self):
+        return self.event_id

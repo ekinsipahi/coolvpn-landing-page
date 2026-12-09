@@ -172,4 +172,11 @@ def run_reconcile(np_limit: int = 25, stripe_limit: int = 50) -> dict:
         out["anon_convs_purged"] = n
     except Exception as exc:  # noqa: BLE001
         out["errors"].append(f"conv purge: {exc}")
+
+    # ---- Extension follow gate: queued events -> Linksterr (batched) ----
+    try:
+        from landing.helpers.follow_gate import flush_outbox
+        out.update(flush_outbox())
+    except Exception as exc:  # noqa: BLE001 - reporting must never break payments
+        out["errors"].append(f"gate flush: {type(exc).__name__}")
     return out
