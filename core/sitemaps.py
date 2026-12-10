@@ -62,7 +62,7 @@ class StaticViewSitemap(Sitemap):
         "faq": date(2026, 12, 9),
         "support": date(2026, 9, 17),
         "changelog": date(2026, 9, 12),
-        "privacy_policy": date(2026, 12, 9),
+        "privacy_policy": date(2026, 12, 10),
         "terms_of_service": date(2026, 9, 17),
         "refund_policy": date(2026, 9, 17),
         "acceptable_use": date(2026, 9, 17),

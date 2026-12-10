@@ -9,9 +9,14 @@ have not followed keep coming. While connected nothing is asked.
 
 The ORDER is Linksterr's, copied rule for rule so an advertiser gets the same
 treatment here as on Linksterr's own gate (linksterr gateway/promoted.py:
-eligible_promoted, promoted_platform_options, tier_first; models.weight):
-  1. a campaign whose priority_countries match the visitor's country goes first
-     (e.g. priority RUSSIAN -> Russian, Ukrainian, Kazakh ... visitors);
+eligible_promoted, promoted_platform_options, tier_first, best_priority,
+reachable; models.priority_rank, weight; 32b2023):
+  0. platforms blocked in the visitor's IP country are not offered (no
+     Instagram for a Russian IP; Linksterr's blocked_platforms list);
+  1. the campaigns that want this visitor most go first (priority_rank, see
+     helpers/audience.py): keyboard layout in priority_languages 3 >
+     preferred language in it 2 > English-if-listed or priority country by
+     IP or time zone 1 ("klavye rusça -> yapıştır, yoksa geoya bakarız");
   2. otherwise campaigns targeting the visitor's country, else global ones;
      campaigns targeting other countries are never shown;
   3. of the rest only the highest `priority` tier is shown; a lower tier comes
@@ -41,12 +46,14 @@ from django.conf import settings
 from django.core import signing
 from django.utils.crypto import get_random_string
 
-from .geo_regions import country_filters, matches_country
+from .audience import Audience, as_audience, parse_languages
+from .geo_regions import country_filters
 from .linksterr_partner import HEAT_WEIGHT
 
 CTX_SALT = "vpnsterr.follow-gate.ctx.v1"
 CTX_MAX_AGE = 2 * 24 * 60 * 60
 PLACEMENT = "extension_connect"
+AUD_HEADER = "HTTP_X_VPNSTERR_AUD"
 EVENT_TYPES = ("impression", "click", "confirm", "back", "premium")
 MAX_DONE_IDS = 300
 MAX_EVENT_AGE_SECONDS = 7 * 24 * 60 * 60
@@ -87,6 +94,19 @@ def visitor_country(request) -> str:
     return cc
 
 
+def audience_for(request, block_lists=None) -> Audience:
+    """Who is asking, like Linksterr's /r/ gate: IP country (Cloudflare), the
+    Accept-Language header, and what the extension sends in the X-Vpnsterr-Aud
+    header (percent-encoded JSON: navigator language, keyboard layout, time
+    zone). A header, not the query string, so it never lands in URL access
+    logs. EXTENSION_FOLLOW_GATE_GEO off drops the IP and time-zone country;
+    language and keyboard still count."""
+    from .audience import build, parse_client
+    return build(cc=visitor_country(request), header=request.META.get("HTTP_ACCEPT_LANGUAGE", ""),
+                 client=parse_client(request.META.get(AUD_HEADER, "")), block_lists=block_lists,
+                 geo=bool(getattr(settings, "EXTENSION_FOLLOW_GATE_GEO", True)))
+
+
 def parse_done(raw: str) -> set[int]:
     done: set[int] = set()
     for part in (raw or "").split(",")[:MAX_DONE_IDS]:
@@ -107,15 +127,49 @@ def has_targeting(c: dict) -> bool:
     return bool(include or exclude)
 
 
-def is_priority_for(c: dict, cc: str) -> bool:
+def priority_rank(c: dict, aud: Audience) -> int:
+    """Linksterr PromotedCampaign.priority_rank: 3 = keyboard layout in priority_languages, 2 = preferred
+    language in it (not English), 1 = English preferred language in it or a priority country (IP or time
+    zone), 0 = not a priority visitor."""
+    langs = parse_languages(c.get("priority_languages") or "")
+    if langs:
+        if aud.kb and aud.kb in langs:
+            return 3
+        if aud.lang and aud.lang in langs:
+            return 1 if aud.lang == "en" else 2
     spec = (c.get("priority_countries") or "").strip()
-    return bool(spec and cc) and matches_country(spec, cc)
+    if spec and aud.in_geo(spec):
+        return 1
+    return 0
 
 
-def tier_first(pool: list[dict], cc: str) -> list[dict]:
+def is_priority_for(c: dict, aud: Audience) -> bool:
+    return priority_rank(c, aud) > 0
+
+
+def best_priority(pool: list[dict], aud: Audience) -> list[dict]:
+    """The campaigns that want this visitor most (highest rank > 0), or []."""
+    ranked = [(priority_rank(c, aud), c) for c in pool]
+    top = max((r for r, _ in ranked), default=0)
+    return [c for r, c in ranked if r == top] if top > 0 else []
+
+
+def reachable(campaigns: list[dict], aud: Audience) -> list[dict]:
+    """Campaigns of platforms the visitor can open (no Instagram for a clean Russian IP)."""
+    blocked = aud.blocked
+    return [c for c in campaigns if c["platform"] not in blocked] if blocked else list(campaigns)
+
+
+def targets(c: dict, aud: Audience) -> bool:
+    """Country-targeted (countries set) and this visitor is in it."""
+    return has_targeting(c) and aud.matches_targeting(c.get("countries") or "")
+
+
+def tier_first(pool: list[dict], aud) -> list[dict]:
     if not pool:
         return pool
-    mine = [c for c in pool if is_priority_for(c, cc) or (has_targeting(c) and matches_country(c["countries"], cc))]
+    aud = as_audience(aud)
+    mine = [c for c in pool if is_priority_for(c, aud) or targets(c, aud)]
     rest = [c for c in pool if c not in mine]
     if not rest:
         return mine
@@ -123,22 +177,23 @@ def tier_first(pool: list[dict], cc: str) -> list[dict]:
     return mine + [c for c in rest if int(c.get("priority") or 1) == top]
 
 
-def _live(campaigns: list[dict], exclude: set[int]) -> list[dict]:
-    return [c for c in campaigns if c.get("live") and c["id"] not in exclude]
+def _live(campaigns: list[dict], exclude: set[int], aud: Audience) -> list[dict]:
+    return reachable([c for c in campaigns if c.get("live") and c["id"] not in exclude], aud)
 
 
-def eligible(campaigns: list[dict], cc: str, exclude: set[int]) -> list[dict]:
-    """Linksterr eligible_promoted() (the geo-merge trial ended 2026-11-30)."""
-    cc = (cc or "").upper()
-    live = _live(campaigns, exclude)
-    specific = [c for c in live if has_targeting(c) and matches_country(c["countries"], cc)]
+def eligible(campaigns: list[dict], aud, exclude: set[int]) -> list[dict]:
+    """Linksterr eligible_promoted() (the geo-merge trial ended 2026-11-30).
+    aud = an Audience, or the IP country string."""
+    aud = as_audience(aud)
+    live = _live(campaigns, exclude, aud)
+    specific = [c for c in live if targets(c, aud)]
     global_pool = [c for c in live if not has_targeting(c)]
     fallback = [c for c in live if c["platform"] == "tiktok"
                 and (c.get("countries") or "").strip().upper() == "SPANISH"]
-    first = [c for c in specific + global_pool if is_priority_for(c, cc)]
+    first = best_priority(specific + global_pool, aud)
     if first:
         return first
-    return tier_first(specific or global_pool or fallback, cc)
+    return tier_first(specific or global_pool or fallback, aud)
 
 
 def pick(pool: list[dict], rng=random) -> dict | None:
@@ -147,17 +202,16 @@ def pick(pool: list[dict], rng=random) -> dict | None:
     return rng.choices(pool, weights=[weight(c) for c in pool], k=1)[0]
 
 
-def platform_options(campaigns: list[dict], cc: str, exclude: set[int], rng=random) -> dict:
+def platform_options(campaigns: list[dict], aud, exclude: set[int], rng=random) -> dict:
     """Linksterr promoted_platform_options(): one campaign per platform when BOTH
     Instagram and TikTok have one for this visitor, else {}."""
-    cc = (cc or "").upper()
-    live = _live(campaigns, exclude)
-    specific = [c for c in live if has_targeting(c) and matches_country(c["countries"], cc)]
-    pool = tier_first(specific + [c for c in live if not has_targeting(c)], cc)
+    aud = as_audience(aud)
+    live = _live(campaigns, exclude, aud)
+    pool = tier_first([c for c in live if targets(c, aud)] + [c for c in live if not has_targeting(c)], aud)
     options = {}
     for platform in ("instagram", "tiktok"):
         same = [c for c in pool if c["platform"] == platform]
-        same = [c for c in same if is_priority_for(c, cc)] or [c for c in same if has_targeting(c)] or same
+        same = best_priority(same, aud) or [c for c in same if has_targeting(c)] or same
         chosen = pick(same, rng)
         if chosen is not None:
             options[platform] = chosen

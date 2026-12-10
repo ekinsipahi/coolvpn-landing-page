@@ -1,9 +1,10 @@
 """Extension follow gate: Linksterr promoted campaigns before a free connect.
 
 What these pin down (owner 2026-12-09):
-  * the order is Linksterr's: priority countries first (RUSSIAN -> RU/UA/KZ...),
-    country targeting is strict, only the top priority tier until it is done,
-    priority x heat weights inside a tier;
+  * the order is Linksterr's (32b2023): keyboard layout > preferred language >
+    priority country by IP or time zone, platforms blocked in the IP's country
+    are not offered, country targeting is strict, only the top priority tier
+    until it is done, priority x heat weights inside a tier;
   * a followed campaign is never asked again, the rest keep coming;
   * the requests we sign are exactly what Linksterr's verify() accepts;
   * like Linksterr's /r/ gate, events carry the user's IP + user agent from
@@ -16,11 +17,13 @@ import json
 import random
 from collections import Counter
 from unittest import mock
+from urllib.parse import quote
 
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from landing.helpers import audience
 from landing.helpers import follow_gate as gate
 from landing.helpers import linksterr_partner as partner
 from landing.helpers.geo_regions import matches_country
@@ -30,7 +33,7 @@ SECRET = "s" * 40
 
 
 def camp(cid, platform="instagram", *, countries="", priority_countries="", priority=1, heat="normal",
-         live=True, url=None):
+         live=True, url=None, priority_languages=""):
     handle = f"acct{cid}"
     url = url or {"instagram": f"https://www.instagram.com/{handle}/",
                   "tiktok": f"https://www.tiktok.com/@{handle}",
@@ -39,7 +42,7 @@ def camp(cid, platform="instagram", *, countries="", priority_countries="", prio
             "platform": platform, "cta_url": url, "video_url": "", "headline": f"Follow {handle}",
             "body": "Daily tips", "cta_text": "Follow", "image_url": "",
             "countries": countries, "priority_countries": priority_countries,
-            "priority": priority, "heat": heat, "period_start": None, "period_end": None}
+            "priority_languages": priority_languages, "priority": priority, "heat": heat, "period_start": None, "period_end": None}
 
 
 def cleaned(*raws):
@@ -98,7 +101,7 @@ class CleanCampaignTests(TestCase):
         c = partner.clean_campaign(camp(9, "tiktok", countries="RUSSIAN", priority=4, heat="hot"))
         card = gate.public(c)
         self.assertEqual(card["handle"], "acct9")
-        for leak in ("name", "countries", "priority_countries", "priority", "heat", "live"):
+        for leak in ("name", "countries", "priority_countries", "priority_languages", "priority", "heat", "live"):
             self.assertNotIn(leak, card)
 
 
@@ -109,14 +112,14 @@ class OrderingTests(TestCase):
         pool = cleaned(ru, big_global)
         self.assertEqual([c["id"] for c in gate.eligible(pool, "KZ", set())], [1])
         self.assertEqual([c["id"] for c in gate.eligible(pool, "US", set())], [2])
-        # once the Russian visitor followed it, the global one comes
-        self.assertEqual([c["id"] for c in gate.eligible(pool, "RU", {1})], [2])
+        # once the Russian speaker followed it, the global one comes
+        self.assertEqual([c["id"] for c in gate.eligible(pool, "KZ", {1})], [2])
 
     def test_country_targeting_is_strict(self):
         pool = cleaned(camp(1, countries="US"), camp(2))
-        self.assertEqual([c["id"] for c in gate.eligible(pool, "RU", set())], [2])
+        self.assertEqual([c["id"] for c in gate.eligible(pool, "DE", set())], [2])
         self.assertEqual([c["id"] for c in gate.eligible(pool, "US", set())], [1])
-        self.assertEqual(gate.eligible(pool, "RU", {2}), [])   # never the US-only one
+        self.assertEqual(gate.eligible(pool, "DE", {2}), [])   # never the US-only one
 
     def test_lower_tier_waits_for_the_top_one(self):
         pool = cleaned(camp(1, priority=3), camp(2, priority=1), camp(3, priority=3))
@@ -130,8 +133,8 @@ class OrderingTests(TestCase):
 
     def test_spanish_tiktok_is_the_last_resort(self):
         pool = cleaned(camp(1), camp(2, "tiktok", countries="SPANISH"))
-        self.assertEqual([c["id"] for c in gate.eligible(pool, "RU", set())], [1])
-        self.assertEqual([c["id"] for c in gate.eligible(pool, "RU", {1})], [2])
+        self.assertEqual([c["id"] for c in gate.eligible(pool, "DE", set())], [1])
+        self.assertEqual([c["id"] for c in gate.eligible(pool, "DE", {1})], [2])
 
     def test_heat_weights_like_linksterr(self):
         hot, normal = cleaned(camp(1, heat="hot"), camp(2))
@@ -150,7 +153,122 @@ class OrderingTests(TestCase):
         pool = cleaned(camp(1, "tiktok", priority_countries="RUSSIAN"), camp(2, "tiktok", heat="hot"),
                        camp(3, "instagram"))
         for _ in range(20):
-            self.assertEqual(gate.platform_options(pool, "RU", set())["tiktok"]["id"], 1)
+            self.assertEqual(gate.platform_options(pool, "KZ", set())["tiktok"]["id"], 1)
+
+
+# Linksterr's live campaigns on 2026-12-10, as the partner API sends them (names and handles changed).
+LIVE = [
+    camp(1, "instagram", priority_countries="TR", priority_languages="tr"),
+    camp(3, "tiktok", priority_countries="SPANISH", priority_languages="es"),
+    camp(4, "instagram", priority_countries="IT", priority_languages="it", priority=24),
+    camp(5, "tiktok"),
+    camp(6, "instagram", priority_countries="US,AU", priority=24),
+    camp(7, "tiktok", priority_countries="RU,UA,BY,KZ,KG,UZ,TJ,TM,AZ,AM,GE,MD",
+         priority_languages="ru,uk,be,kk,ky,uz,tg,tk,az,hy,ka"),
+    camp(8, "instagram", priority_countries="US,AU", priority_languages="en", priority=24),
+]
+RU_KEYS = "йфынжэхъ"          # KeyQ KeyA KeyS KeyY Semicolon Quote BracketLeft BracketRight on ЙЦУКЕН
+IT_KEYS = "qasyòàè+"
+
+
+def who(cc="", lang="", kb="", tz="", blocked=None):
+    return audience.build(cc=cc, client=audience.parse_client({"l": lang, "k": kb, "z": tz}), block_lists=blocked)
+
+
+class AudienceTests(TestCase):
+    """gateway/audience.py's answers, copied."""
+
+    def test_keyboard_layouts(self):
+        kl = audience.keyboard_language
+        self.assertEqual(kl(RU_KEYS), "ru")
+        self.assertEqual(kl("йфінжєхї"), "uk")
+        self.assertEqual(kl("йфынжэхў"), "be")
+        self.assertEqual(kl(IT_KEYS), "it")
+        self.assertEqual(kl("qasyñ´`+"), "es")
+        self.assertEqual(kl("qaszöäü+"), "de")
+        self.assertEqual(kl("aqsymù^$"), "fr")
+        self.assertEqual(kl("qasyşiğü"), "tr")
+        self.assertEqual(kl("qasy;'[]"), "")           # US / UK: says nothing
+        self.assertEqual(kl("qasy"), "")
+
+    def test_time_zone_country_including_chrome_names(self):
+        self.assertEqual(audience.tz_country("Europe/Moscow"), "RU")
+        self.assertEqual(audience.tz_country("Europe/Kiev"), "UA")      # what Chrome says in Kyiv
+        self.assertEqual(audience.tz_country("Asia/Calcutta"), "IN")
+        self.assertEqual(audience.tz_country("Mars/Olympus"), "")
+
+    def test_client_signals_are_validated(self):
+        pc = audience.parse_client
+        self.assertEqual(pc('{"l":"ru-RU","k":"%s","z":"Europe/Moscow"}' % RU_KEYS),
+                         {"l": "ru-RU", "k": RU_KEYS, "z": "Europe/Moscow"})
+        self.assertEqual(pc({"l": "<script>", "k": "short", "z": "Nowhere/City"}), {})
+        self.assertEqual(pc("x" * 700), {})
+        self.assertEqual(pc("not json"), {})
+        self.assertEqual(pc(["l"]), {})
+
+    def test_preferred_language_from_the_header(self):
+        a = audience.build(cc="DE", header="es-MX,es;q=0.9,en;q=0.8")
+        self.assertEqual(a.lang, "es")
+        a = audience.build(cc="DE", header="es-MX", client={"l": "it-IT"})
+        self.assertEqual(a.lang, "it")                  # navigator.language wins
+
+    def test_blocked_only_for_a_clean_ip(self):
+        self.assertEqual(who("RU").blocked, {"instagram"})
+        self.assertEqual(who("IN").blocked, {"tiktok"})
+        self.assertEqual(who("IR").blocked, {"instagram", "tiktok"})
+        self.assertEqual(who("DE", tz="Europe/Moscow").blocked, set())
+        # Linksterr's own list wins over the default
+        self.assertEqual(who("RU", blocked={"instagram": set(), "tiktok": set()}).blocked, set())
+
+
+class AudienceOrderTests(TestCase):
+    """Linksterr's order with its signals (owner 2026-12-09: "klavye rusça -> yapıştır, yoksa geoya bakarız")."""
+
+    def setUp(self):
+        self.pool = cleaned(*LIVE)
+
+    def ids(self, aud, done=()):
+        return sorted(c["id"] for c in gate.eligible(self.pool, aud, set(done)))
+
+    def options(self, aud, done=()):
+        out = {}
+        for _ in range(40):
+            for platform, c in gate.platform_options(self.pool, aud, set(done)).items():
+                out.setdefault(platform, set()).add(c["id"])
+        return out
+
+    def test_russian_keyboard_wins_over_the_ip(self):
+        aud = who("US", lang="en-US", kb=RU_KEYS)
+        self.assertEqual(gate.priority_rank(self.pool[5], aud), 3)
+        self.assertEqual(self.ids(aud), [7])
+        self.assertEqual(self.options(aud), {"instagram": {6, 8}, "tiktok": {7}})
+
+    def test_preferred_language_beats_country(self):
+        self.assertEqual(self.ids(who("US", lang="it-IT")), [4])
+        self.assertEqual(self.options(who("US", lang="es-ES"))["tiktok"], {3})
+        self.assertEqual(self.ids(who("DE", lang="ru")), [7])
+
+    def test_english_counts_only_where_listed(self):
+        aud = who("DE", lang="en-GB")
+        self.assertEqual(gate.priority_rank(self.pool[6], aud), 1)     # camp 8 lists "en"
+        self.assertEqual(gate.priority_rank(self.pool[4], aud), 0)     # camp 6: US/AU only
+        self.assertEqual(self.ids(aud), [8])
+
+    def test_time_zone_finds_a_russian_behind_a_foreign_ip(self):
+        self.assertEqual(self.ids(who("NL", tz="Europe/Moscow")), [7])
+        self.assertEqual(self.ids(who("NL")), [4, 6, 8])      # nothing known: top tier (24)
+
+    def test_no_instagram_for_a_russian_ip(self):
+        aud = who("RU", lang="ru-RU", kb=RU_KEYS, tz="Europe/Moscow")
+        self.assertEqual(self.options(aud), {})                 # one platform left: no choice screen
+        self.assertEqual(self.ids(aud), [7])
+        self.assertEqual(self.ids(aud, done=[7]), [3, 5])       # then the other TikToks (both global)
+        self.assertEqual(self.ids(aud, done=[3, 5, 7]), [])     # never an Instagram one
+
+    def test_country_alone_still_works(self):
+        self.assertEqual(self.ids("TR"), [1])
+        self.assertEqual(self.ids("US"), [6, 8])
+        self.assertEqual(self.ids("KZ"), [7])
 
 
 @override_settings(LINKSTERR_PARTNER_SECRET=SECRET, EXTENSION_FOLLOW_GATE=True, EXTENSION_FOLLOW_GATE_GEO=True)
@@ -163,8 +281,10 @@ class GateEndpointTests(TestCase):
         resp.json.return_value = {"campaigns": list(raws)}
         return mock.patch.object(partner.requests, "get", return_value=resp)
 
-    def get(self, done="", cc="RU"):
-        return self.client.get(reverse("extension_gate"), {"done": done}, HTTP_CF_IPCOUNTRY=cc)
+    def get(self, done="", cc="DE", aud=None, **headers):
+        if aud is not None:      # what followGate.js sends: encodeURIComponent(JSON.stringify(a))
+            headers["HTTP_X_VPNSTERR_AUD"] = quote(json.dumps(aud, ensure_ascii=False, separators=(",", ":")))
+        return self.client.get(reverse("extension_gate"), {"done": done}, HTTP_CF_IPCOUNTRY=cc, **headers)
 
     def test_russian_user_gets_the_russian_campaign(self):
         with self.serve(camp(1, "tiktok", priority_countries="RUSSIAN"), camp(2, "tiktok", priority=5, heat="hot")):
@@ -209,6 +329,32 @@ class GateEndpointTests(TestCase):
         with override_settings(EXTENSION_FOLLOW_GATE_GEO=False), \
                 self.serve(camp(1, priority_countries="RUSSIAN"), camp(2, priority=5)):
             self.assertEqual(self.get(cc="RU").json()["campaign"]["id"], 2)
+
+    def test_keyboard_and_language_from_the_extension(self):
+        with self.serve(*LIVE):
+            data = self.get(cc="US", aud={"l": "en-US", "ls": ["en-US", "ru"], "k": RU_KEYS,
+                                          "z": "America/New_York"}).json()
+            self.assertEqual(data["options"]["tiktok"]["id"], 7)
+            self.assertIn(data["options"]["instagram"]["id"], (6, 8))
+            # no extension signals: the header still says Italian (the TikToks are below the top tier)
+            data = self.get(cc="DE", HTTP_ACCEPT_LANGUAGE="it-IT,it;q=0.9").json()
+            self.assertEqual(data["campaign"]["id"], 4)
+            # junk in ?aud= is ignored, not an error
+            self.assertTrue(self.get(cc="DE", aud={"k": ["x"], "z": 5}).json()["gate"])
+
+    def test_russian_ip_gets_tiktok_without_a_choice(self):
+        with self.serve(*LIVE):
+            data = self.get(cc="RU").json()
+        self.assertNotIn("options", data)
+        self.assertEqual(data["campaign"]["id"], 7)
+
+    def test_linksterr_blocked_list_is_used(self):
+        resp = mock.Mock(status_code=200)
+        resp.json.return_value = {"campaigns": [camp(1, "instagram"), camp(2, "tiktok")],
+                                  "blocked_platforms": {"instagram": [], "tiktok": ["DE"]}}
+        with mock.patch.object(partner.requests, "get", return_value=resp):
+            self.assertEqual(self.get(cc="RU").json().get("options", {}).keys(), {"instagram", "tiktok"})
+            self.assertEqual(self.get(cc="DE").json()["campaign"]["id"], 1)
 
     def test_fails_open(self):
         with override_settings(LINKSTERR_PARTNER_SECRET=""):

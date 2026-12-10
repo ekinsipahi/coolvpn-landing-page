@@ -26,6 +26,7 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 import secrets
 import time
 from urllib.parse import urlsplit
@@ -43,8 +44,9 @@ MIN_SECRET_LEN = 32
 TIMEOUT_SECONDS = 6
 USER_AGENT = "VPNsterr-Partner/1"
 
-CAMPAIGNS_KEY = "linksterr:campaigns:v1"
-CAMPAIGNS_STALE_KEY = "linksterr:campaigns:stale:v1"
+# v2: {"campaigns": [...], "blocked": {platform: [ISO2]} | None} (owner 2026-12-09: Linksterr's audience order)
+CAMPAIGNS_KEY = "linksterr:campaigns:v2"
+CAMPAIGNS_STALE_KEY = "linksterr:campaigns:stale:v2"
 CAMPAIGNS_TTL = 5 * 60          # fresh copy shared by every user
 CAMPAIGNS_FAIL_TTL = 60         # Linksterr down: retry once a minute, not per request
 CAMPAIGNS_STALE_TTL = 6 * 60 * 60
@@ -154,12 +156,30 @@ def clean_campaign(raw) -> dict | None:
         "cta_text": _text(raw.get("cta_text"), 40),
         "countries": _text(raw.get("countries"), 500),
         "priority_countries": _text(raw.get("priority_countries"), 500),
+        "priority_languages": _text(raw.get("priority_languages"), 120),
         "priority": priority,
         "heat": heat if heat in HEAT_WEIGHT else "normal",
     }
 
 
-def _fetch_campaigns() -> list[dict] | None:
+_ISO2_RE = re.compile(r"^[A-Z]{2}$")
+
+
+def clean_blocked(raw) -> dict | None:
+    """Linksterr's blocked_platforms ({"instagram": ["RU", ...], ...}) -> {platform: set}, or None if absent/odd
+    (then gateway/audience.BLOCKED_DEFAULT applies). An empty list is kept: Linksterr unblocked that platform."""
+    if not isinstance(raw, dict):
+        return None
+    out = {}
+    for platform in PLATFORMS:
+        codes = raw.get(platform)
+        if isinstance(codes, list):
+            out[platform] = {c.strip().upper() for c in codes[:300]
+                             if isinstance(c, str) and _ISO2_RE.match(c.strip().upper())}
+    return out or None
+
+
+def _fetch_feed() -> dict | None:
     try:
         resp = requests.get(partner_base() + CAMPAIGNS_PATH,
                             headers=signed_headers("GET", CAMPAIGNS_PATH),
@@ -171,31 +191,45 @@ def _fetch_campaigns() -> list[dict] | None:
         _warn("campaigns", f"HTTP {resp.status_code}")
         return None
     try:
-        rows = resp.json().get("campaigns")
+        data = resp.json()
+        rows = data.get("campaigns")
     except (ValueError, AttributeError):
         _warn("campaigns", "bad json")
         return None
     if not isinstance(rows, list):
         return None
-    return [c for c in (clean_campaign(r) for r in rows) if c]
+    return {"campaigns": [c for c in (clean_campaign(r) for r in rows) if c],
+            "blocked": clean_blocked(data.get("blocked_platforms"))}
 
 
-def campaigns() -> list[dict]:
-    """Every campaign Linksterr lets us show (live or recently ended), cached."""
+_EMPTY_FEED = {"campaigns": [], "blocked": None}
+
+
+def feed() -> dict:
+    """{"campaigns": every campaign Linksterr lets us show (live or recently ended), "blocked": its
+    blocked-platform lists or None}. One shared cache for all users."""
     if not enabled():
-        return []
+        return _EMPTY_FEED
     hit = cache.get(CAMPAIGNS_KEY)
-    if hit is not None:
+    if isinstance(hit, dict):
         return hit
-    fresh = _fetch_campaigns()
+    fresh = _fetch_feed()
     if fresh is None:
         stale = cache.get(CAMPAIGNS_STALE_KEY)
-        result = stale if stale is not None else []
+        result = stale if isinstance(stale, dict) else _EMPTY_FEED
         cache.set(CAMPAIGNS_KEY, result, CAMPAIGNS_FAIL_TTL)
         return result
     cache.set(CAMPAIGNS_KEY, fresh, CAMPAIGNS_TTL)
     cache.set(CAMPAIGNS_STALE_KEY, fresh, CAMPAIGNS_STALE_TTL)
     return fresh
+
+
+def campaigns() -> list[dict]:
+    return feed()["campaigns"]
+
+
+def blocked_platforms() -> dict | None:
+    return feed()["blocked"]
 
 
 def post_events(events: list[dict]) -> dict | None:

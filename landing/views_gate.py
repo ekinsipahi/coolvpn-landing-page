@@ -3,6 +3,7 @@ landing/views_gate.py — the extension's free-plan follow gate (Linksterr
 promoted campaigns). Selection and reporting rules: helpers/follow_gate.py.
 
   GET  /api/extension/gate?done=3,8          -> which account to ask for, if any
+       (X-Vpnsterr-Aud: language/keyboard/time zone, helpers/audience.py)
   POST /api/extension/gate/events            -> what the user did at the gate
 
 No login, no device id. The IP and user agent the gate is requested from
@@ -76,23 +77,24 @@ def extension_gate(request):
     if _over(f"gate:g:{_ip_bucket(request)}:{slot}", GATE_MAX_PER_IP_H, 3700):
         return _no_gate()
 
-    campaigns = partner.campaigns()
+    feed = partner.feed()
+    campaigns = feed["campaigns"]
     if not campaigns:
         return _no_gate()
-    cc = gate.visitor_country(request)
+    aud = gate.audience_for(request, feed["blocked"])
     done = gate.parse_done(request.GET.get("done", ""))
 
     payload = {"gate": True, "cooldown_min": gate.cooldown_minutes(),
                "skippable": bool(getattr(settings, "EXTENSION_FOLLOW_GATE_SKIPPABLE", False))}
-    options = gate.platform_options(campaigns, cc, done)
+    options = gate.platform_options(campaigns, aud, done)
     if options:
         payload["options"] = {p: gate.public(c) for p, c in options.items()}
     else:
-        chosen = gate.pick(gate.eligible(campaigns, cc, done))
+        chosen = gate.pick(gate.eligible(campaigns, aud, done))
         if chosen is None:
             return _no_gate()
         payload["campaign"] = gate.public(chosen)
-    payload["ctx"], _nonce = gate.make_ctx(cc, gate.client_ip(request),
+    payload["ctx"], _nonce = gate.make_ctx(aud.cc, gate.client_ip(request),
                                            request.META.get("HTTP_USER_AGENT", ""))
     return _api(JsonResponse(payload))
 
